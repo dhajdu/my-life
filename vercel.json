@@ -1,0 +1,16 @@
+{
+  "framework": "nextjs",
+  "buildCommand": "npm run build",
+  "outputDirectory": ".next",
+  "regions": ["iad1"],
+  "crons": [
+    {
+      "path": "/api/life/cron/whoop",
+      "schedule": "0 */6 * * *"
+    },
+    {
+      "path": "/api/life/cron/review",
+      "schedule": "0 23 * * *"
+    }
+  ]
+}

@@ -1,0 +1,125 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-navy: #04102D;
+  --color-light-gray: #EAEEF2;
+  --color-blue: #287BE8;
+  --color-magenta: #D1458B;
+  --color-mint: #6FF2C1;
+  --color-body-text: #2A3044;
+  --color-muted: #6B7280;
+  --color-border: #D4D9E0;
+  --font-sans: var(--font-inter), 'Inter', sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: var(--font-inter), 'Inter', sans-serif;
+  color: var(--color-body-text);
+  background: #ffffff;
+  margin: 0;
+  padding: 0;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Hide scrollbar for filter pills */
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* Scroll reveal animation */
+.reveal {
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity 0.65s cubic-bezier(.22, 1, .36, 1), transform 0.65s cubic-bezier(.22, 1, .36, 1);
+}
+
+.reveal.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Inline links inside blog post bodies */
+.prose-custom a {
+  color: #287BE8;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+  transition: color 0.15s;
+}
+.prose-custom a:hover {
+  color: #04102D;
+}
+.prose-custom strong {
+  color: #04102D;
+  font-weight: 700;
+}
+.prose-custom em {
+  font-style: italic;
+}
+.prose-custom .blog-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  color: #2A3044;
+}
+.prose-custom .blog-table th {
+  text-align: left;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #04102D;
+  background: #EAEEF2;
+  padding: 10px 14px;
+}
+.prose-custom .blog-table td {
+  padding: 10px 14px;
+  border-top: 1px solid #EAEEF2;
+  vertical-align: top;
+}
+.prose-custom .blog-table th.num,
+.prose-custom .blog-table td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.prose-custom .blog-table tr.total td {
+  font-weight: 700;
+  color: #04102D;
+  background: #F8F9FC;
+}
+
+/* Project install and maintenance guides (rendered from Markdown) */
+.guide { color: #2A3044; font-size: 16px; line-height: 1.75; }
+.guide h2 { color: #04102D; font-size: 26px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; margin: 56px 0 16px; padding-top: 24px; border-top: 1px solid #E8ECF2; scroll-margin-top: 88px; }
+.guide h2:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.guide h3 { color: #04102D; font-size: 18px; font-weight: 700; margin: 32px 0 10px; scroll-margin-top: 88px; }
+.guide p, .guide ul, .guide ol { margin: 0 0 16px; }
+.guide ul, .guide ol { padding-left: 22px; }
+.guide ul { list-style: disc; }
+.guide ol { list-style: decimal; }
+.guide li { margin-bottom: 6px; }
+.guide a { color: #287BE8; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.guide a:hover { color: #04102D; }
+.guide strong { color: #04102D; font-weight: 700; }
+.guide code { background: #EAEEF2; border-radius: 4px; padding: 1px 5px; font-size: 0.88em; overflow-wrap: anywhere; }
+.guide pre { background: #04102D; color: #6FF2C1; border-radius: 10px; padding: 16px 18px; overflow-x: auto; margin: 0 0 20px; font-size: 13px; line-height: 1.6; }
+.guide pre code { background: none; padding: 0; color: inherit; overflow-wrap: normal; }
+.guide hr { border: 0; border-top: 1px solid #E8ECF2; margin: 40px 0; }
+.guide blockquote { border-left: 3px solid #6FF2C1; padding-left: 16px; color: #04102D; margin: 0 0 16px; }
+.guide .guide-scroll { overflow-x: auto; margin: 0 0 24px; border: 1px solid #E8ECF2; border-radius: 10px; }
+.guide table { border-collapse: collapse; width: 100%; font-size: 14px; line-height: 1.55; min-width: 520px; }
+.guide th { background: #F7F9FC; color: #04102D; text-align: left; font-weight: 700; }
+.guide th, .guide td { padding: 10px 14px; border-bottom: 1px solid #E8ECF2; vertical-align: top; }
+.guide tr:last-child td { border-bottom: 0; }
+.guide .guide-figure { margin: 8px 0 24px; }
+.guide .guide-figure img { width: 100%; height: auto; border-radius: 10px; }
+.guide .guide-figure figcaption { font-size: 13px; line-height: 1.5; color: #6B7280; margin-top: 10px; }

@@ -1,0 +1,986 @@
+/* /life app shell: neutral, status and elevation tokens, then the layout and
+   components. Scoped to .life-shell so any other pages are untouched. */
+
+.life-shell {
+  --life-navy: #04102D;          /* site --color-navy, the sidebar */
+  --life-blue: #287BE8;          /* site --color-blue, accent */
+  --life-blue-hover: #1D6AD4;
+  --life-mint: #6FF2C1;          /* site --color-mint */
+  --life-magenta: #D1458B;       /* site --color-magenta */
+  --life-light-gray: #EAEEF2;    /* site --color-light-gray */
+  --life-ink: #04102D;
+  --life-body: #5C6178;
+  --life-muted: #6B7280;
+  --life-faint: #BCC1C7;
+  --life-bg: #F1F3F5;
+  --life-surface: #FFFFFF;
+  --life-surface-2: #F5F6F8;
+  --life-line: #E6E6E6;
+  --life-line-soft: #F0F1F3;
+  --life-sidebar-ink: #C4C7CC;
+  --life-sidebar-muted: #7C8189;
+  --life-on-dark-hover: rgba(255, 255, 255, 0.08);
+  --life-on-dark-line: rgba(255, 255, 255, 0.10);
+  --life-shadow: 0 1px 2px rgba(4, 16, 45, 0.06), 0 1px 3px rgba(4, 16, 45, 0.08);
+  --life-shadow-md: 0 6px 24px rgba(4, 16, 45, 0.10);
+  --life-scrim: rgba(4, 16, 45, 0.45);
+  --life-focus: 0 0 0 3px rgba(40, 123, 232, 0.25);
+  --life-ok-bg: #D8F3E8;   --life-ok-ink: #157A5A;
+  --life-warn-bg: #FBF0CF; --life-warn-ink: #7A5D0D;
+  --life-info-bg: #E2ECFD; --life-info-ink: #1A5FBF;
+  --life-pink-bg: #FBE6F1; --life-pink-ink: #B03571;
+  --life-muted-bg: #F0F1F3; --life-muted-ink: #5C6178;
+
+  display: flex;
+  min-height: 100vh;
+  background: var(--life-bg);
+  color: var(--life-ink);
+  font-family: var(--life-font), 'Inter', sans-serif;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* ── Sidebar ───────────────────────────────────────────────────────────── */
+.life-sidebar {
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
+  width: 248px;
+  flex-shrink: 0;
+  height: 100vh;
+  height: 100dvh;
+  background: var(--life-navy);
+  color: var(--life-sidebar-ink);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  z-index: 40;
+}
+.life-brand-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 20px 14px 16px 18px; }
+.life-brand { display: flex; align-items: center; gap: 10px; min-width: 0; color: #fff; text-decoration: none; }
+.life-brand-mark { flex: none; width: 32px; height: 32px; color: var(--life-mint); }
+.life-brand-inbox { position: relative; flex: none; width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; color: var(--life-sidebar-ink); text-decoration: none; transition: background 0.15s, color 0.15s; }
+.life-brand-inbox:hover, .life-brand-inbox.is-active { background: rgba(255, 255, 255, 0.1); color: #fff; }
+.life-brand-inbox .life-nav-count { position: absolute; top: -5px; right: -5px; }
+.life-brand-name { font-weight: 700; font-size: 15px; line-height: 1.2; }
+.life-brand-sub { font-size: 12px; color: var(--life-sidebar-muted); }
+.life-nav { padding: 4px 12px 16px; flex: 1; }
+.life-nav-group { margin-top: 14px; }
+.life-nav-label { font-size: 12px; font-weight: 600; letter-spacing: 0.2px; color: #fff; padding: 8px 8px 4px 6px; display: flex; justify-content: space-between; align-items: center; width: 100%; background: none; border: 0; cursor: pointer; font-family: inherit; }
+.life-nav-link { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; margin: 1px 0; border-radius: 8px; color: var(--life-sidebar-ink); text-decoration: none; font-size: 13px; transition: background 0.15s, color 0.15s; }
+.life-nav-link:hover { background: var(--life-on-dark-hover); color: #fff; }
+.life-nav-link.is-active { background: var(--life-blue); color: #fff; font-weight: 600; }
+.life-nav-count { font-size: 11px; font-weight: 700; background: var(--life-mint); color: var(--life-navy); border-radius: 9999px; padding: 1px 7px; }
+.life-nav-foot { border-top: 1px solid var(--life-on-dark-line); padding: 12px; }
+.life-nav-foot button { width: 100%; text-align: left; background: none; border: 0; color: var(--life-sidebar-muted); font: inherit; font-size: 13px; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+.life-nav-foot button:hover { background: var(--life-on-dark-hover); color: #fff; }
+
+/* ── Main ──────────────────────────────────────────────────────────────── */
+.life-main { flex: 1; min-width: 0; padding: 28px 32px 96px; max-width: 1240px; margin-inline: auto; width: 100%; }
+
+/* ── Mobile bar + drawer ───────────────────────────────────────────────── */
+.life-mobilebar { display: none; }
+.life-scrim { display: none; }
+@media (max-width: 880px) {
+  .life-shell { flex-direction: column; }
+  .life-mobilebar { display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 30; height: 56px; padding: 0 16px; background: var(--life-surface); border-bottom: 1px solid var(--life-line); }
+  .life-mobilebar-title { font-weight: 700; font-size: 15px; color: var(--life-ink); }
+  .life-mobilebar button { background: none; border: 1px solid var(--life-line); border-radius: 8px; padding: 6px 12px; font: inherit; font-weight: 600; color: var(--life-ink); cursor: pointer; }
+  .life-sidebar { position: fixed; left: 0; top: 0; transform: translateX(-100%); transition: transform 0.22s ease; z-index: 50; box-shadow: var(--life-shadow-md); }
+  .life-sidebar.is-open { transform: translateX(0); }
+  .life-scrim.is-open { display: block; position: fixed; inset: 0; background: var(--life-scrim); z-index: 45; }
+  .life-main { padding: 20px 16px 80px; }
+}
+
+/* ── Primitives (used through src/components/life/ui.tsx) ──────────────── */
+.life-page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 16px; margin-bottom: 20px; flex-wrap: wrap; }
+.life-eyebrow { font-size: 11px; font-weight: 700; letter-spacing: 0.4px; color: var(--life-blue); margin-bottom: 4px; }
+.life-page-title { font-weight: 700; font-size: 26px; line-height: 1.15; color: var(--life-ink); letter-spacing: -0.3px; }
+.life-page-sub { color: var(--life-muted); font-size: 14px; margin-top: 4px; }
+.life-card { background: var(--life-surface); border: 1px solid var(--life-line); border-radius: 12px; box-shadow: var(--life-shadow); padding: 18px 20px; min-width: 0; }
+.life-card-title { font-size: 15px; font-weight: 700; color: var(--life-ink); margin-bottom: 12px; }
+.life-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 500; padding: 2px 8px; border-radius: 20px; white-space: nowrap; background: var(--life-muted-bg); color: var(--life-muted-ink); }
+.life-badge.is-navy { background: var(--life-navy); color: #fff; }
+.life-badge.is-blue { background: var(--life-info-bg); color: var(--life-info-ink); }
+.life-badge.is-mint { background: var(--life-ok-bg); color: var(--life-ok-ink); }
+.life-badge.is-magenta { background: var(--life-pink-bg); color: var(--life-pink-ink); }
+.life-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; background: var(--life-surface); border: 1px solid var(--life-line); border-radius: 8px; padding: 7px 14px; font: inherit; font-size: 13px; font-weight: 600; color: var(--life-ink); cursor: pointer; text-decoration: none; transition: border-color 0.15s, background 0.15s; }
+.life-btn:hover { border-color: var(--life-muted); }
+.life-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.life-btn.is-primary { background: var(--life-blue); border-color: var(--life-blue); color: #fff; }
+.life-btn.is-primary:hover { background: var(--life-blue-hover); border-color: var(--life-blue-hover); }
+.life-empty { color: var(--life-muted); font-size: 14px; background: var(--life-surface); border: 1px dashed var(--life-line); border-radius: 12px; padding: 28px; text-align: center; }
+
+/* ── Travel ────────────────────────────────────────────────────────────── */
+.life-seg { display: inline-flex; background: var(--life-bg); border-radius: 10px; padding: 3px; }
+.life-seg button { background: none; border: 0; font: inherit; font-size: 13px; font-weight: 600; color: var(--life-muted); padding: 5px 12px; border-radius: 8px; cursor: pointer; }
+.life-seg button[aria-pressed="true"] { background: var(--life-surface); color: var(--life-ink); box-shadow: var(--life-shadow); }
+.life-seg button:focus-visible { outline: none; box-shadow: var(--life-focus); }
+
+/* Boarding pass */
+.life-pass { display: grid; grid-template-columns: minmax(0, 1fr) 200px; background: var(--life-navy); color: #fff; border-radius: 18px; box-shadow: var(--life-shadow-md); overflow: hidden; }
+.life-pass-main { padding: 22px 24px 20px; display: grid; gap: 18px; min-width: 0; }
+.life-pass-top { display: flex; justify-content: space-between; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
+.life-pass-label { font-size: 11px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; color: var(--life-mint); }
+.life-pass-title { font-size: 15px; font-weight: 600; color: var(--life-sidebar-ink); text-decoration: none; }
+.life-main a.life-pass-title { color: var(--life-sidebar-ink); }
+.life-pass-title:hover { color: #fff; }
+.life-pass-route { display: grid; grid-template-columns: auto minmax(40px, 1fr) auto; align-items: end; gap: 14px; }
+.life-pass-code { font-size: 54px; font-weight: 800; letter-spacing: -1.5px; line-height: 0.9; overflow-wrap: anywhere; }
+.life-pass-code.is-long { font-size: 30px; letter-spacing: -0.6px; }
+.life-pass-city { font-size: 12px; color: var(--life-sidebar-ink); margin-top: 6px; }
+.life-pass-path { width: 100%; height: 54px; align-self: center; overflow: visible; }
+.life-pass-path path { fill: none; stroke: rgba(255, 255, 255, 0.35); stroke-width: 1.5; stroke-dasharray: 3 5; vector-effect: non-scaling-stroke; }
+.life-pass-plane, .life-pass-plane-still { fill: var(--life-mint); }
+.life-pass-plane-still { display: none; }
+.life-pass-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; border-top: 1px dashed rgba(255, 255, 255, 0.18); padding-top: 14px; margin: 0; }
+.life-pass-fields dt { font-size: 10px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; color: rgba(255, 255, 255, 0.5); }
+.life-pass-fields dd { margin: 2px 0 0; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 0; }
+.life-pass-fields small { display: block; font-size: 12px; font-weight: 500; color: var(--life-mint); }
+.life-pass-stub { background: var(--life-blue); padding: 22px 18px 18px; display: grid; align-content: space-between; gap: 14px; position: relative; border-left: 2px dashed rgba(4, 16, 45, 0.35); }
+.life-pass-stub::before, .life-pass-stub::after { content: ""; position: absolute; left: -12px; width: 22px; height: 22px; border-radius: 50%; background: var(--life-bg); }
+.life-pass-stub::before { top: -11px; }
+.life-pass-stub::after { bottom: -11px; }
+.life-pass-stub-label { font-size: 11px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; color: rgba(255, 255, 255, 0.8); }
+.life-pass-days { font-size: 64px; font-weight: 800; line-height: 0.95; letter-spacing: -2px; font-variant-numeric: tabular-nums; }
+.life-pass-days span { font-size: 16px; font-weight: 700; letter-spacing: 0; margin-left: 4px; }
+.life-pass-clock { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.life-pass-ring { width: 96px; height: 96px; margin-top: 6px; }
+.life-pass-ring-track, .life-pass-ring-fill { fill: none; stroke-width: 8; }
+.life-pass-ring-track { stroke: rgba(255, 255, 255, 0.25); }
+.life-pass-ring-fill { stroke: var(--life-mint); stroke-linecap: round; }
+.life-pass-ring-n { fill: #fff; font-size: 26px; font-weight: 800; text-anchor: middle; }
+.life-pass-ring-of { fill: rgba(255, 255, 255, 0.8); font-size: 11px; font-weight: 700; text-anchor: middle; }
+.life-pass-barcode { display: grid; gap: 6px; }
+.life-pass-bars { height: 34px; display: flex; gap: 2px; overflow: hidden; }
+.life-pass-bars i { background: #fff; flex-shrink: 0; }
+.life-pass-copy { display: flex; justify-content: space-between; gap: 8px; background: none; border: 0; padding: 4px 0; color: #fff; cursor: pointer; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12px; font-weight: 600; letter-spacing: 1px; }
+.life-pass-copy em { font-style: normal; font-family: var(--life-font), sans-serif; letter-spacing: 0; color: rgba(255, 255, 255, 0.8); }
+.life-pass-copy:focus-visible { outline: 2px solid var(--life-mint); outline-offset: 2px; border-radius: 4px; }
+@media (max-width: 620px) {
+  .life-pass { grid-template-columns: 1fr; }
+  .life-pass-stub { border-left: 0; border-top: 2px dashed rgba(4, 16, 45, 0.35); grid-template-columns: 1fr 1fr; align-items: end; }
+  .life-pass-stub::before { left: -11px; top: -12px; }
+  .life-pass-stub::after { left: auto; right: -11px; top: -12px; bottom: auto; }
+  .life-pass-code { font-size: 40px; }
+  .life-pass-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Itinerary */
+.life-itin { list-style: none; margin: 0; padding: 0; }
+.life-itin-day { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 0 16px; }
+.life-itin-date { padding-top: 12px; text-align: right; }
+.life-itin-dow, .life-itin-mon { font-size: 11px; font-weight: 700; color: var(--life-muted); }
+.life-itin-dow { letter-spacing: 0.6px; text-transform: uppercase; }
+.life-itin-num { font-size: 24px; font-weight: 800; line-height: 1; letter-spacing: -0.5px; color: var(--life-ink); }
+.life-itin-stops { list-style: none; margin: 0; border-left: 2px solid var(--life-light-gray); padding: 8px 0 8px 22px; display: grid; gap: 10px; min-width: 0; }
+.life-stop { --k: var(--life-blue); --k-bg: var(--life-info-bg); position: relative; background: var(--life-surface); border: 1px solid var(--life-line); border-radius: 12px; box-shadow: var(--life-shadow); padding: 12px 14px; display: grid; gap: 8px; min-width: 0; }
+.life-card .life-stop { box-shadow: none; }
+.life-stop::before { content: ""; position: absolute; left: -31px; top: 18px; width: 14px; height: 14px; border-radius: 50%; background: var(--life-surface); border: 3px solid var(--k); }
+.life-stop.is-hotel { --k: var(--life-ok-ink); --k-bg: var(--life-ok-bg); }
+.life-stop.is-event { --k: var(--life-magenta); --k-bg: var(--life-pink-bg); }
+.life-stop.is-train, .life-stop.is-car { --k: var(--life-navy); --k-bg: var(--life-muted-bg); }
+.life-stop-icon { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; flex-shrink: 0; background: var(--k-bg); color: var(--k); }
+.life-stop-icon svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.life-stop-dur { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--life-ink); }
+.life-stop-bar { height: 4px; border-radius: 4px; background: var(--life-light-gray); }
+.life-stop-bar i { display: block; height: 100%; border-radius: 4px; background: var(--life-blue); position: relative; }
+.life-stop-bar i::after { content: ""; position: absolute; right: -5px; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; background: var(--life-blue); box-shadow: 0 0 0 3px var(--life-info-bg); }
+.life-stop-nights { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12px; color: var(--life-muted); }
+.life-stop-nights i { width: 8px; height: 8px; border-radius: 50%; background: var(--life-ok-ink); opacity: 0.8; }
+.life-stop-nights span { margin-left: 4px; }
+@media (max-width: 620px) {
+  .life-itin-day { grid-template-columns: 40px minmax(0, 1fr); gap: 0 10px; }
+  .life-itin-stops { padding-left: 18px; }
+  .life-stop::before { left: -27px; }
+}
+
+/* Postcards */
+.life-postcards { list-style: none; margin: 0; padding: 4px 2px 12px; display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; }
+.life-postcard { scroll-snap-align: start; flex: 0 0 220px; border: 1px solid var(--life-line); border-radius: 14px; background: var(--life-surface); box-shadow: var(--life-shadow); overflow: hidden; transition: transform 0.15s, box-shadow 0.15s; }
+.life-postcard:hover { transform: translateY(-2px); box-shadow: var(--life-shadow-md); }
+.life-postcard a { text-decoration: none; }
+.life-postcard-art { height: 92px; position: relative; background: var(--life-light-gray); }
+.life-postcard-art svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.life-postcard-arc { fill: none; stroke: var(--life-blue); }
+.life-postcard-stamp { position: absolute; right: 10px; top: 10px; font-size: 10px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--life-magenta); border: 2px solid currentColor; border-radius: 5px; padding: 2px 6px; background: rgba(255, 255, 255, 0.85); rotate: 6deg; }
+.life-postcard-stamp.is-business { color: var(--life-navy); }
+.life-postcard-body { padding: 12px 14px 14px; }
+.life-postcard-away { font-size: 30px; font-weight: 800; letter-spacing: -1px; line-height: 1; font-variant-numeric: tabular-nums; color: var(--life-ink); }
+.life-postcard-away span { font-size: 13px; font-weight: 600; letter-spacing: 0; color: var(--life-muted); margin-left: 4px; }
+.life-postcard-city { font-size: 15px; font-weight: 700; color: var(--life-ink); margin-top: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.life-postcard-when { font-size: 12px; color: var(--life-muted); }
+
+/* Map */
+.life-dots { fill: none; stroke: var(--life-faint); stroke-width: 2.7; stroke-linecap: round; opacity: 0.6; }
+.life-dots.is-hot { stroke: var(--life-blue); opacity: 0.35; }
+.life-home-dot { fill: var(--life-magenta); stroke: #fff; stroke-width: 1; }
+.life-pin-dot { fill: var(--life-blue); stroke: #fff; stroke-width: 1; }
+.life-map { background: var(--life-surface); border: 1px solid var(--life-line); border-radius: 16px; box-shadow: var(--life-shadow); overflow: hidden; }
+.life-map-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px 12px; flex-wrap: wrap; padding: 12px 14px; border-bottom: 1px solid var(--life-line-soft); }
+.life-map-stat { font-size: 13px; color: var(--life-muted); }
+.life-map-bar .life-seg { flex-wrap: wrap; max-width: 100%; }
+
+/* Memories */
+.life-photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; }
+.life-photo { display: block; aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: var(--life-bg); }
+.life-photo img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.2s; }
+.life-photo:hover img { transform: scale(1.03); }
+.life-photo-strip { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+.life-photo-strip .life-photo { flex: none; width: 120px; }
+.life-month-label { font-size: 12px; font-weight: 700; letter-spacing: 0.3px; text-transform: uppercase; color: var(--life-muted); margin: 18px 0 8px; }
+.life-month-label:first-child { margin-top: 0; }
+.life-map-stat b { font-size: 15px; color: var(--life-ink); font-variant-numeric: tabular-nums; }
+.life-map-svg { display: block; width: 100%; min-width: 560px; height: auto; }
+.life-arc { fill: none; stroke: var(--life-blue); stroke-linecap: round; opacity: 0.75; stroke-dasharray: 1; stroke-dashoffset: 0; animation: life-arc-draw 1.1s cubic-bezier(0.3, 0.7, 0.3, 1) both; }
+.life-arc.is-business { stroke: var(--life-navy); opacity: 0.55; }
+@keyframes life-arc-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.life-map-pulse { fill: none; stroke: var(--life-magenta); stroke-width: 1.2; transform-box: fill-box; transform-origin: center; animation: life-pulse 2.4s ease-out infinite; }
+@keyframes life-pulse { from { transform: scale(1); opacity: 0.9; } to { transform: scale(4); opacity: 0; } }
+.life-map-label { font-size: 8px; font-weight: 700; fill: var(--life-ink); paint-order: stroke; stroke: #fff; stroke-width: 3px; }
+.life-map-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 10px 14px 12px; font-size: 12px; color: var(--life-muted); }
+.life-map-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.life-map-legend i { width: 14px; height: 2px; background: var(--life-blue); }
+.life-map-legend i.is-business { background: var(--life-navy); opacity: 0.6; }
+.life-map-legend i.is-home { width: 8px; height: 8px; border-radius: 50%; background: var(--life-magenta); }
+
+/* Passport */
+.life-earth { display: flex; align-items: center; gap: 14px; background: var(--life-navy); color: #fff; border-radius: 12px; padding: 14px 16px; }
+.life-earth svg { width: 46px; height: 46px; flex-shrink: 0; }
+.life-earth b { font-size: 22px; font-weight: 800; color: var(--life-mint); font-variant-numeric: tabular-nums; }
+.life-earth-sub { font-size: 13px; color: var(--life-sidebar-ink); }
+.life-earth-track, .life-earth-fill { fill: none; }
+.life-earth-track { stroke: rgba(255, 255, 255, 0.25); stroke-width: 2; }
+.life-earth-fill { stroke: var(--life-mint); stroke-width: 4; stroke-linecap: round; }
+.life-earth-core { fill: var(--life-blue); }
+.life-stamps { list-style: none; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 14px; padding: 18px; background: var(--life-surface-2); border: 1px solid var(--life-line); border-radius: 16px; }
+.life-stamp { --c: var(--life-blue); color: var(--c); background: var(--life-surface); border: 2px solid currentColor; border-radius: 10px; padding: 10px 10px 8px; text-align: center; display: grid; gap: 2px; position: relative; transition: rotate 0.2s, scale 0.2s; }
+.life-stamp::after { content: ""; position: absolute; inset: 3px; border: 1px dashed currentColor; border-radius: 7px; opacity: 0.45; pointer-events: none; }
+.life-stamp:hover { rotate: 0deg !important; scale: 1.04; }
+.life-stamp.is-magenta { --c: var(--life-magenta); }
+.life-stamp.is-navy { --c: var(--life-navy); }
+.life-stamp.is-green { --c: var(--life-ok-ink); }
+.life-stamp-code { font-size: 10px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; }
+.life-stamp-name { font-size: 15px; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
+.life-stamp-date { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 10px; font-weight: 600; }
+.life-stamp-visits { font-size: 10px; font-weight: 600; opacity: 0.8; }
+.life-away { display: grid; gap: 6px; overflow-x: auto; }
+.life-away-row { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; gap: 10px; min-width: 520px; }
+.life-away-year { font-size: 12px; font-weight: 700; color: var(--life-muted); font-variant-numeric: tabular-nums; }
+.life-away-months { display: grid; grid-template-columns: repeat(12, 1fr); font-size: 10px; color: var(--life-muted); }
+.life-away-weeks { display: grid; grid-template-columns: repeat(53, 1fr); gap: 2px; }
+.life-away-weeks i, .life-away-legend i { aspect-ratio: 1; border-radius: 2px; background: var(--life-light-gray); }
+.life-away i.is-1 { background: var(--life-info-bg); }
+.life-away i.is-2 { background: var(--life-blue); opacity: 0.55; }
+.life-away i.is-3 { background: var(--life-blue); }
+.life-away i.is-business { background: var(--life-navy); }
+.life-away i.is-now { outline: 2px solid var(--life-magenta); outline-offset: 1px; }
+.life-away-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--life-muted); margin-top: 6px; }
+.life-away-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.life-away-legend i { width: 10px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .life-pass-plane { display: none; }
+  .life-pass-plane-still { display: inline; }
+  .life-arc, .life-map-pulse { animation: none; }
+  .life-map-pulse { opacity: 0; }
+  .life-postcard, .life-stamp { transition: none; }
+  .life-mark.is-pop, .life-mark.is-pop::after, .life-todo.is-new, .life-todo.is-new .life-mark { animation: none; }
+}
+
+/* Page-level Tailwind blocks written before this shell: give bordered boxes
+   the card surface and inputs one control style, so every screen matches.
+   In the components layer so a page's own Tailwind utilities still win. */
+@layer components {
+  .life-main :where(.border.rounded-xl, .border.rounded-lg.p-3, .border.rounded-lg.p-4) { background: var(--life-surface); border-color: var(--life-line); box-shadow: var(--life-shadow); }
+  .life-main :where(.border-dashed) { box-shadow: none; }
+  .life-main :where(input:not([type=checkbox]):not([type=radio]), select, textarea) { background: var(--life-surface); border: 1px solid #A8B2BD; border-radius: 8px; padding: 7px 10px; font: inherit; font-size: 14px; color: var(--life-ink); }
+  .life-main :where(input, select, textarea):focus { outline: none; border-color: var(--life-blue); box-shadow: var(--life-focus); }
+  .life-main :where(.divide-y > * + *) { border-color: var(--life-line-soft); }
+  .life-main :where(table) { width: 100%; border-collapse: collapse; }
+  .life-main :where(th) { font-size: 12px; font-weight: 600; color: var(--life-muted); text-align: left; padding: 8px 12px; background: var(--life-surface-2); border-bottom: 1px solid var(--life-line); }
+  .life-main :where(td) { padding: 8px 12px; border-bottom: 1px solid var(--life-line-soft); }
+  .life-main :where(a:not(.life-btn):not(.life-nav-link)) { color: inherit; }
+}
+
+/* ── Focus: status marks, the ladder, goal rows ─────────────────────────── */
+.life-mark { width: 18px; height: 18px; border-radius: 50%; display: inline-grid; place-items: center; flex-shrink: 0; font-size: 11px; font-weight: 800; line-height: 1; border: 2px solid var(--life-faint); color: transparent; }
+.life-mark.is-hit { background: var(--life-mint); border-color: var(--life-mint); color: var(--life-navy); }
+.life-mark.is-missed { background: var(--life-pink-bg); border-color: var(--life-magenta); color: var(--life-magenta); }
+.life-mark.is-partial { background: var(--life-warn-bg); border-color: var(--life-warn-ink); color: var(--life-warn-ink); }
+
+.life-ladder { background: var(--life-navy); color: #fff; border-radius: 18px; box-shadow: var(--life-shadow-md); padding: 20px 24px 16px; }
+.life-ladder-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px 16px; flex-wrap: wrap; margin-bottom: 10px; }
+.life-ladder-title { font-size: 12px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; color: var(--life-mint); }
+.life-ladder-q { font-size: 14px; color: var(--life-sidebar-ink); }
+.life-rungs { position: relative; }
+.life-rungs::before { content: ""; position: absolute; left: 10px; top: 18px; bottom: 18px; width: 2px; background: rgba(255, 255, 255, 0.14); }
+.life-rung { display: grid; grid-template-columns: 22px 110px minmax(0, 1fr); gap: 0 16px; align-items: start; padding: 14px 0; border-top: 1px dashed rgba(255, 255, 255, 0.12); }
+.life-rung:first-child { border-top: 0; }
+.life-rung-dot { width: 10px; height: 10px; border-radius: 50%; background: rgba(255, 255, 255, 0.35); margin: 7px auto 0; position: relative; }
+.life-rung-weeks { gap: 0; }
+.life-rung-week { display: grid; gap: 6px; padding: 12px 0; border-top: 1px dashed rgba(255, 255, 255, 0.12); }
+.life-rung-week:first-child { padding-top: 0; border-top: 0; }
+.life-rung-week:last-child { padding-bottom: 0; }
+.life-rung-week-label { font-size: 12px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; color: rgba(255, 255, 255, 0.62); }
+.life-rung-week-label small { font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; color: rgba(255, 255, 255, 0.42); margin-left: 8px; }
+.life-rung-week.is-this .life-rung-week-label { color: var(--life-mint); }
+.life-rung-week.is-past .life-rung-tracks { opacity: 0.6; }
+.life-rung.is-now .life-rung-dot { background: var(--life-mint); box-shadow: 0 0 0 4px rgba(111, 242, 193, 0.22); }
+.life-rung-label { font-size: 12px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; color: rgba(255, 255, 255, 0.62); padding-top: 5px; }
+.life-rung-label small { display: block; font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; color: rgba(255, 255, 255, 0.42); margin-top: 2px; }
+.life-rung-body { min-width: 0; display: grid; gap: 6px; }
+.life-rung-text { font-size: 17px; font-weight: 600; line-height: 1.35; color: #fff; overflow-wrap: anywhere; }
+.life-rung.is-now .life-rung-text { font-size: 26px; font-weight: 800; letter-spacing: -0.5px; line-height: 1.15; }
+.life-rung-item { display: flex; gap: 10px; align-items: flex-start; font-size: 16px; line-height: 1.4; color: var(--life-sidebar-ink); overflow-wrap: anywhere; }
+.life-rung-item .life-mark { margin-top: 2px; border-color: rgba(255, 255, 255, 0.3); }
+.life-rung-item.is-hit { color: #fff; }
+.life-rung-empty { font-size: 14px; color: rgba(255, 255, 255, 0.5); }
+.life-rung-form { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.life-main .life-rung-form input { flex: 1; min-width: 0; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 8px; padding: 9px 12px; font: inherit; font-size: 15px; color: #fff; box-shadow: none; }
+.life-main .life-rung.is-now .life-rung-form input { font-size: 20px; font-weight: 700; padding: 10px 14px; }
+.life-main .life-rung-form input::placeholder { color: rgba(255, 255, 255, 0.42); font-weight: 500; }
+.life-main .life-rung-form input:focus { outline: none; border-color: var(--life-mint); box-shadow: 0 0 0 3px rgba(111, 242, 193, 0.22); }
+.life-rung-form button { flex: none; background: var(--life-mint); color: var(--life-navy); border: 0; border-radius: 8px; padding: 9px 14px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.life-rung-form button:disabled { opacity: 0.6; cursor: default; }
+.life-btn.is-saved, .life-rung-form button.is-saved { background: var(--life-ok-ink); border-color: var(--life-ok-ink); color: #fff; }
+.life-main .life-rung-input { width: 100%; min-width: 0; background: rgba(255, 255, 255, 0.08); border: 1px solid var(--life-mint); border-radius: 8px; padding: 4px 10px; font: inherit; font-size: 16px; line-height: 1.4; color: #fff; box-shadow: 0 0 0 3px rgba(111, 242, 193, 0.22); }
+.life-main .life-rung-input.is-big { font-size: 26px; font-weight: 800; letter-spacing: -0.5px; padding: 6px 12px; }
+.life-rung-thing { background: none; border: 0; padding: 0; text-align: left; cursor: text; font: inherit; }
+.life-rung-thing:hover { text-decoration: underline; text-decoration-color: rgba(255, 255, 255, 0.3); text-underline-offset: 4px; }
+.life-rung-goal { position: relative; flex-wrap: wrap; }
+.life-rung-goal-text { flex: 1; min-width: 0; background: none; border: 0; padding: 0; text-align: left; font: inherit; color: inherit; cursor: text; overflow-wrap: anywhere; }
+.life-rung-goal-text:hover { text-decoration: underline; text-decoration-color: rgba(255, 255, 255, 0.3); text-underline-offset: 3px; }
+.life-rung-goal-actions { display: none; align-items: center; gap: 4px; flex: 0 0 100%; padding-left: 27px; margin-top: 2px; }
+.life-rung-goal:hover .life-rung-goal-actions, .life-rung-goal:focus-within .life-rung-goal-actions { display: inline-flex; }
+.life-rung-goal-actions button { font: inherit; font-size: 11px; font-weight: 700; letter-spacing: 0.3px; padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.22); background: none; color: rgba(255, 255, 255, 0.62); cursor: pointer; white-space: nowrap; }
+.life-rung-goal-actions button:hover { border-color: var(--life-mint); color: #fff; }
+.life-rung-goal-actions button.is-hit:hover { background: var(--life-mint); color: var(--life-navy); }
+.life-rung-goal-actions .life-rung-goal-x { width: 20px; height: 20px; padding: 0; border-radius: 50%; border: 0; font-size: 16px; line-height: 1; display: grid; place-items: center; }
+.life-rung-goal-actions .life-rung-goal-x:hover { background: var(--life-magenta); color: #fff; }
+.life-rung-goal.is-pending, .life-rung-thing.is-pending { opacity: 0.5; }
+@media (hover: none) { .life-rung-goal-actions { display: inline-flex; } }
+.life-vision-block { background: var(--life-navy); color: #fff; border-radius: 18px; box-shadow: var(--life-shadow-md); padding: 22px 28px 24px; display: grid; gap: 18px; }
+.life-vision-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 20px 44px; align-items: start; }
+.life-vision-prose { display: grid; gap: 14px; max-width: 64ch; }
+.life-vision-block .life-md { color: var(--life-sidebar-ink); font-size: 17px; line-height: 1.65; gap: 12px; }
+.life-vision-block .life-md b { color: #fff; }
+.life-vision-block .life-md i { color: var(--life-mint); font-style: italic; }
+.life-vision-block .life-md h4 { color: #fff; font-size: 15px; }
+.life-vision-more > summary { cursor: pointer; list-style: none; display: inline-block; font-size: 13px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; color: var(--life-mint); }
+.life-vision-more > summary::-webkit-details-marker { display: none; }
+.life-vision-more > summary::after { content: " \25BE"; }
+.life-vision-more[open] > summary::after { content: " \25B4"; }
+.life-vision-more[open] > summary { margin-bottom: 12px; }
+.life-values-col { border-left: 2px solid rgba(111, 242, 193, 0.35); padding-left: 22px; display: grid; gap: 10px; align-content: start; }
+.life-values { list-style: none; margin: 0; padding: 0; display: grid; counter-reset: value; }
+.life-values li { counter-increment: value; display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: baseline; gap: 12px; padding: 10px 0; border-bottom: 1px dashed rgba(255, 255, 255, 0.12); font-size: 19px; font-weight: 800; letter-spacing: -0.2px; line-height: 1.2; color: #fff; }
+.life-values li:last-child { border-bottom: 0; }
+.life-values li::before { content: counter(value, decimal-leading-zero); font-size: 12px; font-weight: 700; letter-spacing: 1px; color: var(--life-mint); }
+.life-values li:nth-child(even)::before { color: var(--life-magenta); }
+@media (max-width: 760px) {
+  .life-vision-block { padding: 18px 16px 20px; }
+  .life-vision-grid { grid-template-columns: minmax(0, 1fr); }
+  .life-vision-statement { font-size: 26px; }
+  .life-values-col { border-left: 0; padding-left: 0; }
+}
+.life-vision-edit, .life-vision-cancel { justify-self: start; background: none; border: 0; padding: 0; font: inherit; font-size: 13px; font-weight: 600; color: var(--life-mint); cursor: pointer; }
+.life-vision-edit:hover, .life-vision-cancel:hover { text-decoration: underline; }
+.life-vision-form { display: grid; gap: 10px; max-width: 72ch; }
+.life-vision-form label { display: grid; gap: 4px; }
+.life-vision-form label > span { font-size: 11px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; color: rgba(255, 255, 255, 0.42); }
+.life-main .life-vision-form input, .life-main .life-vision-form textarea { width: 100%; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 8px; padding: 8px 12px; font: inherit; font-size: 14px; line-height: 1.5; color: #fff; box-shadow: none; resize: vertical; }
+.life-main .life-vision-form input::placeholder, .life-main .life-vision-form textarea::placeholder { color: rgba(255, 255, 255, 0.42); }
+.life-main .life-vision-form input:focus, .life-main .life-vision-form textarea:focus { outline: none; border-color: var(--life-mint); box-shadow: 0 0 0 3px rgba(111, 242, 193, 0.22); }
+.life-vision-form-foot { display: flex; align-items: center; gap: 14px; }
+.life-vision-form-foot button[type="submit"] { background: var(--life-mint); color: var(--life-navy); border: 0; border-radius: 8px; padding: 9px 14px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.life-vision-form-foot button[type="submit"].is-saved { background: var(--life-ok-ink); color: #fff; }
+.life-rung-tracks { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 24px; }
+.life-track { min-width: 0; display: grid; gap: 6px; align-content: start; }
+.life-track-head { font-size: 11px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; color: rgba(255, 255, 255, 0.42); }
+.life-track.is-health .life-track-head { color: var(--life-mint); }
+.life-rung-body > .life-rung-empty { margin-top: 2px; }
+@media (max-width: 760px) {
+  .life-rung-tracks { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .life-rung.is-now .life-rung-text { font-size: 22px; }
+}
+.life-ladder a { color: var(--life-mint); font-weight: 600; text-decoration: none; }
+.life-main .life-ladder a { color: var(--life-mint); }
+.life-ladder a:hover { text-decoration: underline; }
+@media (max-width: 620px) {
+  .life-ladder { padding: 18px 16px 12px; }
+  .life-rung { grid-template-columns: 22px minmax(0, 1fr); gap: 2px 12px; }
+  .life-rung-label { grid-column: 2; padding-top: 2px; }
+  .life-rung-body { grid-column: 2; }
+  }
+
+.life-goals { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.life-goal { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.4; color: var(--life-ink); min-width: 0; }
+.life-goal .life-mark { margin-top: 1px; }
+.life-goal-text { overflow-wrap: anywhere; }
+.life-goal-meta { font-size: 12px; color: var(--life-muted); }
+.life-goal.is-now .life-goal-text { font-weight: 700; }
+.life-goal.is-dim { opacity: 0.55; }
+.life-goal-actions { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 2px; }
+.life-goal-actions button { background: none; border: 0; padding: 0; font: inherit; font-size: 12px; font-weight: 600; color: var(--life-blue); cursor: pointer; }
+.life-goal-actions button:hover { text-decoration: underline; }
+.life-section { margin-top: 28px; }
+.life-section-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px 16px; flex-wrap: wrap; margin-bottom: 10px; }
+.life-section-title { font-size: 15px; font-weight: 700; color: var(--life-ink); }
+.life-section-sub { font-size: 12px; color: var(--life-muted); }
+
+.life-add { display: grid; gap: 8px; }
+.life-add-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+
+/* ── Health: rings, foundation strip, hero, heat grid ───────────────────── */
+.life-ring { width: 84px; height: 84px; flex-shrink: 0; }
+.life-ring-track, .life-ring-fill { fill: none; stroke-width: 8; }
+.life-ring-track { stroke: var(--life-light-gray); }
+.life-ring-fill { stroke: var(--life-blue); stroke-linecap: round; }
+.life-ring.is-green .life-ring-fill { stroke: var(--life-ok-ink); }
+.life-ring.is-yellow .life-ring-fill { stroke: var(--life-warn-ink); }
+.life-ring.is-red .life-ring-fill { stroke: var(--life-magenta); }
+.life-ring-n { font-size: 24px; font-weight: 800; text-anchor: middle; fill: var(--life-ink); }
+.life-ring-of { font-size: 9px; font-weight: 700; letter-spacing: 0.5px; text-anchor: middle; fill: var(--life-muted); }
+.life-zone { font-size: 12px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; }
+.life-zone.is-green { color: var(--life-ok-ink); }
+.life-zone.is-yellow { color: var(--life-warn-ink); }
+.life-zone.is-red { color: var(--life-magenta); }
+
+.life-stat-k { font-size: 10px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; color: var(--life-muted); }
+.life-stat-v { font-size: 20px; font-weight: 800; letter-spacing: -0.4px; color: var(--life-ink); font-variant-numeric: tabular-nums; line-height: 1.1; margin-top: 2px; }
+.life-stat-v small { font-size: 12px; font-weight: 600; color: var(--life-muted); margin-left: 3px; letter-spacing: 0; }
+.life-stat-d { font-size: 11px; font-weight: 600; margin-top: 3px; color: var(--life-muted); }
+.life-stat-d.is-better { color: var(--life-ok-ink); }
+.life-stat-d.is-worse { color: var(--life-magenta); }
+.life-stat { background: var(--life-surface); border: 1px solid var(--life-line); border-radius: 12px; box-shadow: var(--life-shadow); padding: 12px 14px; min-width: 0; }
+
+.life-found { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px 22px; align-items: center; }
+.life-found-ring { display: grid; justify-items: center; gap: 4px; }
+.life-found-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 12px 16px; }
+.life-found-foot { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 8px 16px; flex-wrap: wrap; border-top: 1px solid var(--life-line-soft); padding-top: 12px; margin-top: 2px; }
+.life-dots-row { display: flex; gap: 4px; align-items: center; }
+.life-dots-row i { width: 10px; height: 10px; border-radius: 50%; background: var(--life-light-gray); }
+.life-dots-row i.is-green, .life-heat i.is-green { background: var(--life-ok-ink); }
+.life-dots-row i.is-yellow, .life-heat i.is-yellow { background: var(--life-warn-bg); box-shadow: inset 0 0 0 1.5px var(--life-warn-ink); }
+.life-dots-row i.is-red, .life-heat i.is-red { background: var(--life-magenta); }
+.life-dots-row i.is-now, .life-heat i.is-now { outline: 2px solid var(--life-blue); outline-offset: 1px; }
+.life-dots-label { font-size: 12px; color: var(--life-muted); }
+@media (max-width: 620px) {
+  .life-found { grid-template-columns: 1fr; justify-items: start; }
+  .life-found-stats { width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.life-hero { background: var(--life-navy); color: #fff; border-radius: 18px; box-shadow: var(--life-shadow-md); padding: 22px 24px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 18px 28px; align-items: center; }
+.life-hero-ring { display: grid; justify-items: center; gap: 6px; }
+.life-hero .life-ring { width: 124px; height: 124px; }
+.life-hero .life-ring-track { stroke: rgba(255, 255, 255, 0.2); }
+.life-hero .life-ring.is-green .life-ring-fill { stroke: var(--life-mint); }
+.life-hero .life-ring.is-yellow .life-ring-fill { stroke: var(--life-warn-bg); }
+.life-hero .life-ring.is-red .life-ring-fill { stroke: var(--life-magenta); }
+.life-hero .life-ring-n { fill: #fff; font-size: 34px; }
+.life-hero .life-ring-of { fill: rgba(255, 255, 255, 0.7); }
+.life-hero .life-zone.is-green { color: var(--life-mint); }
+.life-hero .life-zone.is-yellow { color: var(--life-warn-bg); }
+.life-hero .life-zone.is-red { color: var(--life-pink-bg); }
+.life-hero-when { font-size: 12px; color: rgba(255, 255, 255, 0.55); }
+.life-hero-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 14px 18px; }
+.life-hero .life-stat-k { color: rgba(255, 255, 255, 0.55); }
+.life-hero .life-stat-v { color: #fff; font-size: 24px; }
+.life-hero .life-stat-v small { color: rgba(255, 255, 255, 0.6); }
+.life-hero .life-stat-d { color: rgba(255, 255, 255, 0.6); }
+.life-hero .life-stat-d.is-better { color: var(--life-mint); }
+.life-hero .life-stat-d.is-worse { color: var(--life-pink-bg); }
+@media (max-width: 620px) {
+  .life-hero { grid-template-columns: 1fr; justify-items: start; padding: 18px 16px; }
+  .life-hero-ring { justify-self: center; }
+  .life-hero-stats { width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.life-heat-wrap { overflow-x: auto; padding-bottom: 4px; }
+.life-heat { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 12px); gap: 3px; width: max-content; }
+.life-heat i { width: 12px; height: 12px; border-radius: 3px; background: var(--life-light-gray); display: block; }
+.life-heat i.is-future { background: transparent; }
+.life-heat-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--life-muted); margin-top: 10px; }
+.life-heat-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.life-heat-legend i { width: 10px; height: 10px; border-radius: 2px; background: var(--life-light-gray); }
+.life-heat-legend i.is-green { background: var(--life-ok-ink); }
+.life-heat-legend i.is-yellow { background: var(--life-warn-bg); box-shadow: inset 0 0 0 1.5px var(--life-warn-ink); }
+.life-heat-legend i.is-red { background: var(--life-magenta); }
+.life-heat i.is-s1, .life-heat-legend i.is-s1 { background: var(--life-info-bg); }
+.life-heat i.is-s2, .life-heat-legend i.is-s2 { background: var(--life-blue); opacity: 0.55; }
+.life-heat i.is-s3, .life-heat-legend i.is-s3 { background: var(--life-blue); }
+.life-heat i.is-s4, .life-heat-legend i.is-s4 { background: var(--life-navy); }
+
+/* ── Shared lists, pills, markdown ──────────────────────────────────────── */
+.life-list { list-style: none; margin: 0; padding: 0; background: var(--life-surface); border: 1px solid var(--life-line); border-radius: 12px; box-shadow: var(--life-shadow); overflow: hidden; }
+.life-list > li + li { border-top: 1px solid var(--life-line-soft); }
+.life-list > li > a { display: flex; align-items: center; gap: 12px; padding: 10px 14px; text-decoration: none; transition: background 0.15s; }
+.life-list > li > a:hover { background: var(--life-surface-2); }
+.life-pill { display: inline-flex; align-items: center; font-size: 12px; font-weight: 600; padding: 4px 11px; border-radius: 999px; border: 1px solid var(--life-line); background: var(--life-surface); color: var(--life-ink); text-decoration: none; transition: border-color 0.15s; }
+.life-pill:hover { border-color: var(--life-muted); }
+.life-pill.is-active { background: var(--life-navy); border-color: var(--life-navy); color: #fff; }
+.life-seg a { display: inline-block; background: none; font-size: 13px; font-weight: 600; color: var(--life-muted); padding: 5px 12px; border-radius: 8px; text-decoration: none; }
+.life-main .life-seg a { color: var(--life-muted); }
+.life-seg a[aria-current="page"] { background: var(--life-surface); color: var(--life-ink); box-shadow: var(--life-shadow); }
+.life-md { font-size: 14px; line-height: 1.5; color: var(--life-body); display: grid; gap: 6px; }
+.life-md h4 { font-size: 13px; font-weight: 700; color: var(--life-ink); margin: 8px 0 0; }
+.life-md p { margin: 0; }
+.life-md ul, .life-md ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.life-md ol { counter-reset: move; }
+.life-md ol li::before { counter-increment: move; content: counter(move); color: var(--life-magenta); font-weight: 800; font-size: 12px; min-width: 16px; }
+.life-md li { display: flex; gap: 8px; align-items: flex-start; }
+.life-md li .life-mark { margin-top: 2px; }
+.life-md li::before { content: "•"; color: var(--life-faint); }
+.life-md li.has-mark::before { content: none; }
+.life-md b { color: var(--life-ink); }
+.life-md a { color: var(--life-blue); }
+.life-history details { border-top: 1px solid var(--life-line-soft); padding: 8px 0; }
+.life-history details:first-child { border-top: 0; }
+.life-history summary { cursor: pointer; font-size: 14px; font-weight: 700; color: var(--life-ink); display: flex; justify-content: space-between; gap: 12px; }
+.life-history summary .life-tally { font-size: 12px; font-weight: 600; color: var(--life-muted); display: inline-flex; gap: 8px; }
+.life-history summary .life-tally b { color: var(--life-ok-ink); }
+.life-history summary .life-tally i { font-style: normal; color: var(--life-magenta); }
+.life-history .life-md { margin-top: 8px; }
+
+/* ── Ask ───────────────────────────────────────────────────────────────── */
+.life-bubble { align-self: flex-start; max-width: 92%; border-radius: 16px 16px 16px 4px; padding: 12px 16px; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--life-surface); border: 1px solid var(--life-line); color: var(--life-body); box-shadow: var(--life-shadow); }
+.life-bubble.is-user { align-self: flex-end; max-width: 85%; border-radius: 16px 16px 4px 16px; background: var(--life-navy); border-color: var(--life-navy); color: #fff; box-shadow: none; }
+.life-bubble.is-error { border-color: var(--life-magenta); color: var(--life-pink-ink); }
+.life-bubble.is-busy { color: var(--life-muted); }
+.life-ask-form { display: flex; gap: 8px; position: sticky; bottom: 0; background: var(--life-bg); padding: 10px 0; }
+
+/* ── Bloodwork ─────────────────────────────────────────────────────────── */
+.life-lab-head { display: flex; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; font-size: 13px; color: var(--life-muted); margin-bottom: 12px; }
+.life-lab { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.life-lab-tile { --k: var(--life-line); display: grid; gap: 3px; align-content: start; background: var(--life-surface); border: 1px solid var(--life-line); border-left: 4px solid var(--k); border-radius: 12px; padding: 12px 14px; min-width: 0; }
+.life-lab-tile.is-in { --k: var(--life-ok-ink); }
+.life-lab-tile.is-out { --k: var(--life-magenta); background: var(--life-pink-bg); }
+.life-lab-tile.is-out .life-stat-v { color: var(--life-pink-ink); }
+.life-lab-range { font-size: 11px; font-weight: 600; color: var(--life-muted); }
+.life-lab-tile.is-out .life-lab-range { color: var(--life-pink-ink); }
+.life-lab-goal { font-size: 11px; font-weight: 700; color: var(--life-ink); }
+.life-lab-note { font-size: 11px; color: var(--life-muted); line-height: 1.35; margin-top: 2px; }
+.life-lab-full { margin-top: 14px; border-top: 1px solid var(--life-line-soft); padding-top: 10px; }
+.life-lab-full > summary { cursor: pointer; font-size: 13px; font-weight: 700; color: var(--life-blue); }
+.life-lab-group { margin-top: 14px; }
+.life-lab-group h3 { font-size: 11px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; color: var(--life-muted); margin: 0 0 4px; }
+.life-main .life-lab-group td { padding: 6px 10px; font-size: 13px; vertical-align: top; }
+.life-lab-group td:first-child { padding-left: 0; }
+.life-lab-analyte { color: var(--life-ink); font-weight: 600; width: 38%; }
+.life-lab-value { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--life-ink); }
+.life-lab-ref { color: var(--life-muted); font-size: 12px; }
+.life-lab-flag { font-size: 11px; font-weight: 700; white-space: nowrap; text-align: right; }
+.life-lab-group tr.is-flagged .life-lab-value, .life-lab-group tr.is-flagged .life-lab-flag { color: var(--life-magenta); }
+@media (max-width: 620px) { .life-lab-ref { display: none; } .life-lab-analyte { width: auto; } }
+.life-lab-trends { margin-top: 16px; border-top: 1px solid var(--life-line-soft); padding-top: 12px; }
+.life-lab-trend-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px 20px; margin-top: 8px; }
+.life-lab-trend { min-width: 0; }
+
+/* ── Journal ───────────────────────────────────────────────────────────── */
+.life-journal { display: grid; gap: 14px; }
+.life-journal .life-card { display: grid; gap: 8px; }
+.life-main .life-journal-one { font-size: 20px; font-weight: 700; padding: 10px 12px; }
+.life-journal-grat { display: grid; gap: 8px; }
+.life-main .life-journal-nhb { min-height: 150px; line-height: 1.5; resize: vertical; }
+.life-journal-foot { display: flex; justify-content: space-between; align-items: end; gap: 12px; flex-wrap: wrap; }
+.life-journal-stats { display: flex; gap: 16px; flex-wrap: wrap; }
+.life-journal-weight { display: grid; gap: 4px; }
+.life-main .life-journal-weight input { width: 110px; }
+.life-todos { display: grid; gap: 12px; }
+.life-todo-add { display: flex; gap: 8px; }
+.life-main .life-todo-add input { flex: 1; min-width: 0; }
+.life-todo-list, .life-todo-group { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.life-todo-list > li + li { border-top: 1px solid var(--life-line-soft); padding-top: 6px; }
+.life-todo { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; line-height: 1.4; min-height: 28px; }
+.life-todo.is-child { padding-left: 28px; font-size: 13px; }
+.life-todo.is-done .life-todo-title { color: var(--life-muted); text-decoration: line-through; text-decoration-color: var(--life-faint); }
+.life-todo.is-dim .life-todo-title { color: var(--life-muted); }
+.life-todo-check { display: flex; }
+.life-todo-check button.life-mark { width: 20px; height: 20px; cursor: pointer; margin-top: 3px; background: var(--life-surface); }
+.life-todo-check button.life-mark:hover { border-color: var(--life-blue); }
+.life-todo-check button.life-mark { position: relative; }
+/* Ticked: the box pops and a mint ring breathes out. In the Done list the item arrives with a glow. */
+.life-mark.is-pop { animation: life-tick-pop 420ms cubic-bezier(0.3, 1.6, 0.5, 1); }
+.life-mark.is-pop::after { content: ''; position: absolute; inset: -2px; border-radius: 50%; border: 2px solid var(--life-mint); pointer-events: none; animation: life-tick-ring 600ms ease-out forwards; }
+.life-todo.is-done .life-todo-title { transition: color 200ms ease; }
+.life-todo.is-new { border-radius: 6px; animation: life-done-in 1100ms ease-out; }
+.life-todo.is-new .life-mark { animation: life-tick-pop 420ms 120ms cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+@keyframes life-tick-pop { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); } }
+@keyframes life-tick-ring { from { transform: scale(1); opacity: 0.9; } to { transform: scale(2.4); opacity: 0; } }
+@keyframes life-done-in {
+  0% { opacity: 0; transform: translateY(-4px); background: var(--life-ok-bg); box-shadow: 0 0 0 4px var(--life-ok-bg); }
+  25% { opacity: 1; transform: none; background: var(--life-ok-bg); box-shadow: 0 0 0 4px var(--life-ok-bg); }
+  100% { background: transparent; box-shadow: 0 0 0 4px transparent; }
+}
+.life-todo-title { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--life-ink); padding-top: 3px; }
+.life-todo-text { background: none; border: 0; padding: 0 2px; margin: 0 -2px; font: inherit; color: inherit; text-align: left; text-decoration: inherit; cursor: text; border-radius: 4px; overflow-wrap: anywhere; }
+.life-todo-text:hover { background: var(--life-line-soft); }
+.life-todo-edit { display: block; margin: -3px 0 -2px; }
+.life-main .life-todo-edit input { width: 100%; font-size: inherit; padding: 2px 6px; }
+.life-todo-title small { display: block; font-size: 11px; color: var(--life-muted); }
+.life-todo-title .life-badge { margin-left: 6px; padding: 0 6px; font-size: 11px; vertical-align: 1px; }
+.life-todo-x { background: none; border: 0; color: var(--life-faint); font-size: 18px; line-height: 1; cursor: pointer; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; }
+.life-todo-x:hover { background: var(--life-pink-bg); color: var(--life-magenta); }
+.life-todo-sub { padding-left: 30px; }
+.life-todo-sub details > summary { font-size: 11px; color: var(--life-muted); cursor: pointer; list-style: none; }
+.life-todo-sub details[open] > summary { margin-bottom: 6px; }
+.life-todo-up { flex: none; background: none; border: 0; color: var(--life-faint); width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; }
+.life-todo-up:hover { background: var(--life-ok-bg); color: var(--life-ok-ink); }
+.life-todo-handle { flex: none; display: grid; place-items: center; width: 16px; height: 28px; margin-left: -4px; color: var(--life-faint); cursor: grab; touch-action: none; }
+.life-todo-handle:hover { color: var(--life-muted); }
+.life-todo-handle:active { cursor: grabbing; }
+.life-todo-list > li.is-dragging { opacity: 0.35; }
+.life-todo-line { display: flex; align-items: center; gap: 8px; padding: 8px 0; cursor: grab; color: var(--life-ok-ink); }
+.life-todo-line .life-todo-grip { flex: none; color: var(--life-faint); }
+.life-todo-line-rule { flex: 1; height: 2px; border-radius: 2px; background: var(--life-mint); }
+.life-todo-line-text { font-size: 11px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; white-space: nowrap; }
+.life-todo-line.is-dragging { opacity: 0.35; }
+/* Today sits in one mint panel above the line; later items read quieter below it. */
+.life-todo-list > li.is-today { background: var(--life-ok-bg); padding: 6px 10px; border-top: 0; }
+.life-todo-list > li.is-today:first-child { border-radius: 10px 10px 0 0; padding-top: 10px; }
+.life-todo-list > li.is-today:has(+ .life-todo-line) { border-radius: 0 0 10px 10px; padding-bottom: 10px; }
+.life-todo-list > li.is-today:first-child:has(+ .life-todo-line) { border-radius: 10px; }
+.life-todo-list > li.is-today + li.is-today { margin-top: -4px; border-top: 1px solid var(--life-surface); }
+.life-todo-list > li.life-todo-line { border-top: 0; padding: 12px 0 8px; }
+.life-todo-list > li.is-later .life-todo-title { color: var(--life-body); }
+.life-md-table { width: 100%; border-collapse: collapse; font-size: 12px; margin: 4px 0; }
+.life-main .life-md-table td { padding: 3px 6px; border-bottom: 1px solid var(--life-line-soft); vertical-align: top; }
+.life-md-table tr:first-child td { font-weight: 700; color: var(--life-ink); }
+.life-eo-scores { display: inline-flex; gap: 4px; }
+.life-eo-scores span { min-width: 22px; text-align: center; font-size: 11px; font-weight: 700; padding: 2px 4px; border-radius: 6px; background: var(--life-muted-bg); color: var(--life-muted-ink); font-variant-numeric: tabular-nums; }
+.life-eo-scores span.is-good { background: var(--life-ok-bg); color: var(--life-ok-ink); }
+.life-eo-scores span.is-low { background: var(--life-pink-bg); color: var(--life-pink-ink); }
+.life-eo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+.life-eo-grid .life-stat.is-low .life-stat-v { color: var(--life-pink-ink); }
+.life-journal .life-card { padding: 16px 18px; border-left: 4px solid var(--life-blue); }
+.life-journal .life-card:nth-child(2) { border-left-color: var(--life-mint); }
+.life-journal .life-card:nth-child(3) { border-left-color: var(--life-magenta); }
+.life-main .life-journal-one { font-size: 22px; font-weight: 800; letter-spacing: -0.3px; padding: 12px 14px; border-color: var(--life-line); }
+.life-main .life-journal-one::placeholder { font-weight: 600; color: var(--life-faint); }
+.life-journal-things { display: grid; gap: 12px; margin-top: 8px; }
+.life-journal-thing { display: grid; gap: 6px; min-width: 0; }
+.life-journal-thing > span { font-size: 11px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; color: var(--life-muted); }
+.life-journal-thing.is-health > span { color: var(--life-ok-ink); }
+.life-journal-grat-row { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: start; gap: 8px; }
+.life-journal-grat-row > span { margin-top: 8px; }
+.life-journal-grat-row span { width: 24px; height: 24px; border-radius: 50%; background: var(--life-ok-bg); color: var(--life-ok-ink); font-size: 12px; font-weight: 800; display: grid; place-items: center; }
+.life-main .life-journal-grat-row :is(input, textarea) { border-color: var(--life-line); }
+.life-main .life-journal-grat-row textarea { resize: none; line-height: 1.5; }
+.life-main .life-journal-nhb { border-color: var(--life-line); font-size: 15px; }
+.life-main .life-journal input:focus, .life-main .life-journal textarea:focus { border-color: var(--life-blue); }
+.life-routine { list-style: none; margin: 0; padding: 0 0 0 10px; border-left: 2px solid var(--life-light-gray); display: grid; gap: 8px; }
+.life-routine li { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 8px; align-items: baseline; position: relative; font-size: 13px; }
+.life-routine li::before { content: ""; position: absolute; left: -16px; top: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--life-blue); }
+.life-routine-time { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 11px; font-weight: 700; color: var(--life-muted); }
+.life-routine-what { color: var(--life-ink); font-weight: 600; }
+.life-rung-item.is-focus { font-weight: 700; color: #fff; }
+
+/* ── Month-end review ──────────────────────────────────────────────────── */
+.life-grades { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 16px 22px; align-items: center; background: var(--life-surface); border: 1px solid var(--life-line); border-radius: 16px; box-shadow: var(--life-shadow); padding: 18px 22px; }
+.life-grade { display: grid; justify-items: center; gap: 2px; }
+.life-grade-letter { font-size: 44px; font-weight: 800; line-height: 1; letter-spacing: -1px; font-variant-numeric: tabular-nums; color: var(--life-ink); }
+.life-grade.is-good .life-grade-letter { color: var(--life-ok-ink); }
+.life-grade.is-warn .life-grade-letter { color: var(--life-warn-ink); }
+.life-grade.is-bad .life-grade-letter { color: var(--life-magenta); }
+.life-grade-label { font-size: 11px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; color: var(--life-muted); }
+.life-grades-note { font-size: 14px; color: var(--life-body); margin: 0; }
+@media (max-width: 620px) { .life-grades { grid-template-columns: auto auto; } .life-grades-note { grid-column: 1 / -1; } }
+.life-review-health { border-left: 4px solid var(--life-ok-ink); background: var(--life-ok-bg); }
+.life-review-health .life-md b { color: var(--life-ink); }
+.life-numbers { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.life-number-chip { background: var(--life-surface-2); border: 1px solid var(--life-line); border-radius: 999px; padding: 6px 14px; font-size: 13px; font-weight: 700; color: var(--life-ink); font-variant-numeric: tabular-nums; }
+.life-review-close { font-size: 15px; font-style: italic; color: var(--life-body); border-top: 1px solid var(--life-line); padding-top: 14px; margin: 0; }
+.life-grades-mini { display: inline-flex; gap: 6px; }
+.life-grades-mini span { min-width: 30px; text-align: center; font-size: 12px; font-weight: 800; padding: 2px 6px; border-radius: 6px; background: var(--life-muted-bg); color: var(--life-muted-ink); }
+.life-grades-mini span.is-good { background: var(--life-ok-bg); color: var(--life-ok-ink); }
+.life-grades-mini span.is-warn { background: var(--life-warn-bg); color: var(--life-warn-ink); }
+.life-grades-mini span.is-bad { background: var(--life-pink-bg); color: var(--life-pink-ink); }
+.life-arc.is-eo { stroke: var(--life-magenta); opacity: 0.6; }
+.life-map-legend i.is-eo { background: var(--life-magenta); }
+.life-postcard-stamp.is-eo { color: var(--life-magenta); }
+.life-postcard-stamp.is-personal { color: var(--life-ok-ink); }
+.life-postcard-stamp.is-unknown { color: var(--life-muted); }
+
+/* ===== Goals: the route, the board, the record ===== */
+.life-record-hero { background: var(--life-surface); border: 1px solid var(--life-line); border-radius: 18px; box-shadow: var(--life-shadow); padding: 22px 28px 24px; display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 20px 40px; align-items: start; }
+.life-record-hero > div { display: grid; gap: 12px; min-width: 0; }
+.life-year-strip { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px; }
+.life-year-cell { display: grid; gap: 6px; justify-items: center; }
+.life-year-cell i { display: block; width: 100%; aspect-ratio: 1; border-radius: 6px; background: var(--life-light-gray); }
+.life-year-cell.is-green i { background: var(--life-ok-ink); }
+.life-year-cell.is-yellow i { background: var(--life-warn-bg); }
+.life-year-cell.is-red i { background: var(--life-magenta); }
+.life-year-cell.is-now i { background: var(--life-surface); box-shadow: inset 0 0 0 2px var(--life-blue); }
+.life-year-cell.is-future i { background: var(--life-light-gray); opacity: 0.45; }
+.life-year-cell small { font-size: 10px; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase; color: var(--life-muted); }
+.life-year-cell.is-now small { color: var(--life-blue); }
+.life-achieved { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.life-achieved li { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; font-weight: 600; color: var(--life-ink); line-height: 1.35; }
+.life-achieved li .life-mark { margin-top: 1px; }
+.life-record-hero .life-ladder-title { color: var(--life-blue); }
+.life-record { display: grid; gap: 10px; }
+.life-record-month { background: var(--life-surface); border: 1px solid var(--life-line); border-radius: 12px; box-shadow: var(--life-shadow); padding: 0 16px; }
+.life-record-month > summary { cursor: pointer; list-style: none; display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 14px 0; }
+.life-record-month > summary::-webkit-details-marker { display: none; }
+.life-record-when { display: grid; line-height: 1.1; }
+.life-record-when b { font-size: 17px; font-weight: 800; color: var(--life-ink); }
+.life-record-when small { font-size: 11px; font-weight: 600; color: var(--life-muted); }
+.life-record-mid { display: grid; gap: 6px; min-width: 0; }
+.life-tally-bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--life-light-gray); }
+.life-tally-bar span { display: block; height: 100%; }
+.life-tally-bar .is-hit { background: var(--life-ok-ink); }
+.life-tally-bar .is-partial { background: var(--life-warn-ink); }
+.life-tally-bar .is-missed { background: var(--life-magenta); }
+.life-tally-bar .is-open { background: var(--life-faint); }
+.life-record-mid .life-tally { font-size: 12px; font-weight: 600; color: var(--life-muted); display: flex; flex-wrap: wrap; gap: 10px; }
+.life-record-mid .life-tally b { color: var(--life-ok-ink); }
+.life-record-mid .life-tally em { font-style: normal; color: var(--life-warn-ink); }
+.life-record-mid .life-tally i { font-style: normal; color: var(--life-magenta); }
+.life-record-rate { margin-left: auto; color: var(--life-ink); font-weight: 800; }
+.life-record-body { border-top: 1px solid var(--life-line-soft); padding: 14px 0 16px; display: grid; gap: 14px; }
+.life-record-headline { font-size: 14px; color: var(--life-body); margin: 0; }
+.life-record-headline a { color: var(--life-blue); font-weight: 600; margin-left: 6px; }
+.life-record-journal { display: grid; gap: 8px; }
+@media (max-width: 760px) {
+  .life-record-hero { grid-template-columns: minmax(0, 1fr); padding: 18px 16px 20px; }
+  .life-record-month > summary { grid-template-columns: 90px minmax(0, 1fr); }
+  .life-record-month > summary .life-grades-mini { grid-column: 2; justify-self: start; }
+  .life-year-strip { gap: 4px; }
+}
+
+.life-summit { background: linear-gradient(135deg, var(--life-info-bg), var(--life-surface) 55%, var(--life-ok-bg)); border: 1px solid var(--life-line); border-radius: 18px; box-shadow: var(--life-shadow); padding: 22px 28px 20px; display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px 36px; align-items: center; }
+.life-summit-route { display: grid; gap: 4px; min-width: 0; }
+.life-summit-svg { width: 100%; height: auto; display: block; overflow: visible; }
+.life-summit-path-shadow { fill: none; stroke: var(--life-surface); stroke-width: 10; stroke-linejoin: round; stroke-linecap: round; }
+.life-summit-path { fill: none; stroke: var(--life-blue); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 1 9; }
+.life-summit-node { fill: var(--life-surface); stroke: var(--life-blue); stroke-width: 3; }
+.life-summit-node.is-now { fill: var(--life-blue); }
+.life-summit-num { font-size: 14px; font-weight: 800; fill: var(--life-blue); font-family: inherit; }
+.life-summit-node.is-now + .life-summit-num { fill: #fff; }
+.life-summit-flag { fill: var(--life-magenta); stroke: var(--life-magenta); stroke-width: 2; stroke-linejoin: round; }
+.life-summit-legend { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.life-summit-legend li { display: grid; gap: 1px; min-width: 0; }
+.life-summit-legend li:last-child { text-align: right; }
+.life-summit-legend-label { font-size: 12px; font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase; color: var(--life-navy); }
+.life-summit-legend li.is-now .life-summit-legend-label { color: var(--life-blue); }
+.life-summit-legend-when { font-size: 12px; color: var(--life-muted); }
+.life-summit-legend-n { font-size: 12px; font-weight: 600; color: var(--life-body); }
+.life-summit-aim { display: grid; gap: 4px; min-width: 0; }
+.life-summit-statement { font-size: 30px; font-weight: 800; letter-spacing: -0.6px; line-height: 1.1; color: var(--life-navy); margin: 0; }
+.life-board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 22px; align-items: start; }
+.life-board-col { display: grid; gap: 10px; min-width: 0; }
+.life-board-head { display: flex; gap: 10px; align-items: flex-start; padding: 2px 2px 6px; border-bottom: 2px solid var(--life-navy); }
+.life-board-num { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--life-navy); color: #fff; font-size: 13px; font-weight: 800; display: grid; place-items: center; }
+.life-board-title { font-size: 18px; font-weight: 800; letter-spacing: -0.3px; line-height: 1.1; color: var(--life-navy); margin: 0; }
+.life-board-when { font-size: 12px; color: var(--life-muted); margin: 2px 0 0; }
+.life-board-empty { font-size: 13px; color: var(--life-muted); margin: 4px 0; }
+.life-board-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.life-goal-card { --k: var(--life-blue); position: relative; background: var(--life-surface); border: 1px solid var(--life-line); border-left: 4px solid var(--k); border-radius: 12px; box-shadow: var(--life-shadow); padding: 12px 34px 12px 14px; display: grid; gap: 7px; min-width: 0; }
+.life-goal-card.is-health { --k: var(--life-ok-ink); }
+.life-goal-card.is-hit { background: var(--life-ok-bg); }
+.life-goal-card.is-behind { background: var(--life-warn-bg); }
+.life-goal-card.is-missed { background: var(--life-pink-bg); }
+.life-goal-card.is-pending { opacity: 0.6; }
+.life-goal-card-track { font-size: 10px; font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase; color: var(--k); }
+.life-goal-card-track em { font-style: normal; color: var(--life-magenta); }
+.life-goal-card-track small { font-size: 10px; font-weight: 600; letter-spacing: 0.4px; color: var(--life-muted); }
+.life-goal-card-title { font-size: 15px; font-weight: 700; line-height: 1.3; color: var(--life-ink); overflow-wrap: anywhere; background: none; border: 0; padding: 0; margin: 0; text-align: left; font-family: inherit; cursor: text; border-radius: 4px; }
+.life-goal-card.is-focus .life-goal-card-title { font-size: 16px; font-weight: 800; }
+.life-goal-card-title:hover { text-decoration: underline; text-decoration-color: var(--life-faint); text-underline-offset: 3px; }
+.life-goal-card-input { font: inherit; font-size: 15px; font-weight: 700; line-height: 1.3; color: var(--life-ink); background: var(--life-surface); border: 1px solid var(--life-blue); border-radius: 6px; padding: 2px 6px; width: 100%; box-shadow: var(--life-focus); }
+.life-goal-card-x { position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; border-radius: 50%; border: 0; background: none; color: var(--life-faint); font-size: 18px; line-height: 1; cursor: pointer; display: grid; place-items: center; transition: background 0.15s, color 0.15s; }
+.life-goal-card-x:hover { background: var(--life-pink-bg); color: var(--life-magenta); }
+.life-goal-card-state { display: flex; flex-wrap: wrap; gap: 4px; }
+.life-goal-card-state button { font: inherit; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; white-space: nowrap; border: 1px solid var(--life-line); background: var(--life-surface); color: var(--life-muted); cursor: pointer; transition: border-color 0.15s, color 0.15s; }
+.life-goal-card-state button:hover { border-color: var(--life-muted); color: var(--life-ink); }
+.life-goal-card-state button[aria-checked="true"].is-open { background: var(--life-info-bg); border-color: var(--life-info-bg); color: var(--life-info-ink); }
+.life-goal-card-state button[aria-checked="true"].is-behind { background: var(--life-warn-ink); border-color: var(--life-warn-ink); color: #fff; }
+.life-goal-card-state button[aria-checked="true"].is-hit { background: var(--life-ok-ink); border-color: var(--life-ok-ink); color: #fff; }
+.life-goal-card-state button[aria-checked="true"].is-missed { background: var(--life-magenta); border-color: var(--life-magenta); color: #fff; }
+.life-goal-card-state button:disabled { cursor: wait; }
+.life-add-wrap > summary { cursor: pointer; list-style: none; font-size: 12px; font-weight: 700; color: var(--life-blue); padding: 6px 2px; }
+.life-add-wrap > summary::-webkit-details-marker { display: none; }
+.life-add-wrap > summary::before { content: "+ "; }
+.life-board-foot { font-size: 13px; color: var(--life-muted); margin: 18px 2px 0; }
+.life-board-foot a { color: var(--life-blue); font-weight: 600; }
+@media (max-width: 1100px) { .life-board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  .life-summit { grid-template-columns: minmax(0, 1fr); padding: 18px 16px; }
+  .life-summit-legend { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+  .life-summit-legend-when, .life-summit-legend-n { display: none; }
+  .life-summit-statement { font-size: 24px; }
+  .life-board { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ── Marketing calendar ─────────────────────────────── */
+.life-mk-scroll { overflow-x: auto; }
+.life-mk-board { display: grid; grid-template-columns: repeat(6, minmax(160px, 1fr)); gap: 12px; min-width: 1020px; align-items: start; }
+.life-mk-col { display: grid; gap: 8px; min-width: 0; }
+.life-mk-col-head { font-size: 13px; font-weight: 700; color: var(--life-ink); padding-bottom: 6px; border-bottom: 2px solid var(--life-line); }
+.life-mk-col-head span { color: var(--life-muted); font-weight: 500; }
+.life-mk-card { display: grid; gap: 4px; justify-items: start; background: var(--life-surface); border: 1px solid var(--life-line); border-radius: 12px; box-shadow: var(--life-shadow); padding: 10px 12px; }
+.life-mk-card:hover { border-color: var(--life-blue); }
+.life-mk-card-title { font-size: 13px; font-weight: 600; color: var(--life-ink); line-height: 1.3; }
+.life-mk-month { display: grid; grid-template-columns: repeat(7, minmax(110px, 1fr)); gap: 1px; min-width: 770px; background: var(--life-line); border: 1px solid var(--life-line); border-radius: 12px; overflow: hidden; }
+.life-mk-dow { background: var(--life-surface-2); font-size: 12px; font-weight: 600; color: var(--life-muted); padding: 8px 10px; }
+.life-mk-day { background: var(--life-surface); min-height: 104px; padding: 6px 8px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.life-mk-day.is-out { background: var(--life-surface-2); }
+.life-mk-day.is-out .life-mk-date { color: var(--life-faint); }
+.life-mk-day.is-today .life-mk-date { color: var(--life-blue); font-weight: 800; }
+.life-mk-date { font-size: 12px; color: var(--life-muted); }
+.life-mk-event { display: block; font-size: 12px; font-weight: 600; line-height: 1.25; border-radius: 6px; padding: 3px 6px; background: var(--life-muted-bg); color: var(--life-muted-ink); overflow-wrap: anywhere; }
+.life-mk-event.is-published { background: var(--life-ok-bg); color: var(--life-ok-ink); }
+.life-mk-event.is-scheduled { background: var(--life-info-bg); color: var(--life-info-ink); }
+
+/* ── Sign in ───────────────────────────────────────────────────────────── */
+/* The ladder: a mint dot climbs a rung at each step and reaches the top once signed in. */
+.life-login { display: flex; flex-wrap: wrap; width: 100%; min-height: 100vh; min-height: 100dvh; background: var(--life-surface); }
+.life-login-panel { flex: 1 1 440px; box-sizing: border-box; background: var(--life-navy); color: #fff; padding: 40px 48px; display: flex; flex-direction: column; justify-content: space-between; gap: 32px; }
+.life-login-brand { display: flex; align-items: center; gap: 12px; font-size: 18px; font-weight: 700; }
+.life-login-caption { font-size: 22px; font-weight: 700; line-height: 1.3; letter-spacing: -0.3px; max-width: 340px; }
+.life-login-caption span { display: block; color: var(--life-sidebar-ink); font-weight: 500; }
+
+.life-climb { position: relative; width: 320px; height: 340px; margin: 0 auto; flex: none; }
+.life-climb-rail { position: absolute; bottom: 0; width: 4px; height: 300px; border-radius: 2px; background: rgba(255, 255, 255, 0.22); transition: background 0.4s; }
+.life-climb-rail.is-left { left: 40px; }
+.life-climb-rail.is-right { left: 156px; }
+.life-climb-rung { position: absolute; left: 40px; width: 120px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.22); transition: background 0.4s; }
+.life-climb-rung.is-1 { bottom: 40px; }
+.life-climb-rung.is-2 { bottom: 130px; }
+.life-climb-rung.is-3 { bottom: 220px; }
+.life-climb-rung span { position: absolute; left: 144px; top: -9px; white-space: nowrap; font-size: 13px; font-weight: 600; color: #9AA1AD; transition: color 0.4s; }
+.life-climb-rung.is-lit, .life-climb.is-top .life-climb-rail { background: var(--life-mint); }
+.life-climb-rung.is-lit span { color: #fff; }
+.life-climb-goal { position: absolute; left: 86px; bottom: 300px; width: 24px; height: 24px; border-radius: 50%; border: 2px dashed rgba(255, 255, 255, 0.4); }
+.life-climb.is-top .life-climb-goal { display: none; }
+.life-climb-dot { position: absolute; left: 87px; width: 26px; height: 26px; border-radius: 50%; background: var(--life-mint); box-shadow: 0 0 0 6px rgba(111, 242, 193, 0.18); transition: bottom 0.55s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.55s; }
+.life-climb.is-top .life-climb-dot { box-shadow: 0 0 0 8px rgba(111, 242, 193, 0.22), 0 0 0 20px rgba(111, 242, 193, 0.1); }
+.life-climb-top { position: absolute; left: 184px; bottom: 302px; white-space: nowrap; font-size: 13px; font-weight: 700; color: var(--life-mint); }
+
+.life-login-main { flex: 1.3 1 480px; min-width: 0; box-sizing: border-box; padding: 48px 24px; display: flex; align-items: center; justify-content: center; }
+.life-login-form { width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 18px; }
+.life-login-eyebrow { min-height: 18px; font-size: 12px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: var(--life-info-ink); }
+.life-login-title { margin-top: 8px; font-size: 38px; font-weight: 800; line-height: 1.1; letter-spacing: -1px; color: var(--life-ink); }
+.life-login-sub { margin-top: 10px; font-size: 15px; color: var(--life-body); }
+.life-login-sub strong { color: var(--life-ink); overflow-wrap: anywhere; }
+.life-login-field { display: flex; flex-direction: column; gap: 6px; }
+.life-login-field label { font-size: 13px; font-weight: 700; color: var(--life-ink); }
+.life-login-form input { height: 48px; border: 1px solid #8A919E; border-radius: 10px; padding-left: 14px; font-size: 16px; color: var(--life-ink); background: var(--life-surface); }
+.life-login-form input:focus { outline: none; border-color: var(--life-blue); box-shadow: var(--life-focus); }
+.life-login-form input.life-login-code { height: 58px; text-align: center; font-size: 26px; font-weight: 800; letter-spacing: 0.5em; padding: 0 0 0 0.5em; }
+.life-login-submit { height: 50px; border: 0; border-radius: 10px; background: var(--life-navy); color: #fff; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: transform 0.1s; }
+.life-login-submit svg { color: var(--life-mint); transition: transform 0.2s; }
+.life-login-submit:hover svg { transform: translateY(-2px); }
+.life-login-submit:active { transform: scale(0.99); }
+.life-login-submit:disabled { opacity: 0.7; cursor: progress; }
+.life-login-submit:focus-visible, .life-login-link:focus-visible, .life-login-home:focus-visible { outline: none; box-shadow: var(--life-focus); }
+.life-login-link { align-self: center; background: none; border: 0; border-radius: 8px; padding: 12px 8px; font: inherit; font-size: 14px; font-weight: 600; color: var(--life-info-ink); cursor: pointer; }
+.life-login-link:hover, .life-login-home:hover { color: var(--life-ink); }
+.life-login-links { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 16px; }
+.life-login-home { align-self: center; border-radius: 8px; padding: 12px 8px; font-size: 13px; color: var(--life-body); text-decoration: none; }
+.life-login-note { border-radius: 10px; padding: 14px 16px; font-size: 14px; line-height: 1.5; }
+.life-login-note.is-error { background: var(--life-pink-bg); color: #8F2459; }
+.life-login-note.is-ok { background: var(--life-ok-bg); color: #0F5C43; }
+.life-login-check { width: 56px; height: 56px; border-radius: 50%; background: var(--life-mint); color: var(--life-navy); display: grid; place-items: center; animation: life-login-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.life-login-progress { height: 6px; border-radius: 3px; background: var(--life-light-gray); overflow: hidden; }
+.life-login-progress span { display: block; height: 100%; border-radius: 3px; background: var(--life-navy); transform-origin: left; animation: life-login-fill 0.9s ease-out forwards; }
+@keyframes life-login-pop { from { transform: scale(0.4); opacity: 0; } }
+@keyframes life-login-fill { from { transform: scaleX(0); } }
+
+/* Phone: the panel becomes a short band with a small ladder, the form a sheet over it. */
+@media (max-width: 760px) {
+  .life-login { flex-direction: column; flex-wrap: nowrap; background: var(--life-navy); }
+  .life-login-panel { flex: none; position: relative; overflow: hidden; padding: 24px 24px 48px; gap: 40px; min-height: 216px; }
+  .life-login-brand { font-size: 16px; }
+  .life-login-caption { font-size: 18px; max-width: 60%; }
+  .life-climb { position: absolute; right: -52px; top: 20px; margin: 0; transform: scale(0.5); transform-origin: top right; }
+  .life-climb-rung span, .life-climb-top { display: none; }
+  .life-login-main { flex: 1; position: relative; margin-top: -24px; background: var(--life-surface); border-radius: 24px 24px 0 0; padding: 28px 24px 24px; align-items: flex-start; }
+  .life-login-title { font-size: 30px; letter-spacing: -0.8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .life-climb-dot, .life-climb-rung, .life-climb-rail, .life-login-check, .life-login-progress span { transition: none; animation: none; }
+}
+
+/* ── Today: four rows, all about the day ───────────────────────────────── */
+.life-today { display: grid; gap: 14px; }
+.life-today-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 760px) { .life-today-two { grid-template-columns: minmax(0, 1fr); } }
+.life-today-two > .life-card { display: flex; flex-direction: column; gap: 10px; }
+.life-today-two > .life-card > .life-card-title { margin-bottom: 2px; }
+.life-today-stats { display: flex; flex-wrap: wrap; gap: 8px 14px; }
+.life-today-stat { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--life-muted); }
+.life-main .life-today-stat input { width: 88px; padding: 5px 8px; }
+.life-main .life-today .life-journal-one { font-size: 17px; font-weight: 700; padding: 9px 12px; }
+.life-today-week { background: var(--life-info-bg); border-color: transparent; box-shadow: none; }
+.life-today-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 16px; }
+.life-today-head small { font-size: 12px; font-weight: 600; color: var(--life-info-ink); }
+.life-today-commit { display: grid; gap: 2px; }
+.life-today-commit > span { font-size: 11px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; color: var(--life-info-ink); }
+.life-today-commit p { font-size: 17px; font-weight: 700; line-height: 1.3; color: var(--life-ink); overflow-wrap: anywhere; }
+.life-today-commit p.is-empty { font-weight: 500; color: var(--life-body); }
+.life-today-commit p.is-hit { color: var(--life-ok-ink); }
+.life-today-commit p.is-missed { color: var(--life-body); text-decoration: line-through; }
+.life-main .life-today-nhb { flex: 1; min-height: 120px; resize: vertical; line-height: 1.5; font-size: 15px; }
+.life-today-status { min-height: 16px; margin-top: -6px; font-size: 12px; text-align: right; color: var(--life-muted); }
+.life-today-status.is-error { color: #8F2459; }
+.life-little-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 8px 16px; margin: 22px 0 10px; }
+.life-little-head h2 { font-size: 18px; font-weight: 800; letter-spacing: -0.2px; color: var(--life-ink); }
+.life-little-month { display: flex; align-items: flex-end; gap: 10px; font-size: 12px; color: var(--life-muted); }
+.life-little-bars { display: flex; align-items: flex-end; gap: 2px; height: 24px; }
+.life-little-bars i { width: 5px; border-radius: 2px; background: var(--life-faint); }
+.life-little-bars i.is-now { background: var(--life-ok-ink); }
+.life-little-bars i.is-future { opacity: 0.4; }
+.life-little-done { margin-left: 4px; font-size: 20px; font-weight: 800; color: var(--life-ok-ink); }
+
+/* EO update reading view (EoDoc) */
+.life-eo-doc { display: grid; gap: 16px; }
+.life-eo-pres { display: grid; gap: 16px; margin-top: 16px; }
+.life-eo-group { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; color: var(--life-blue); margin: 18px 0 -4px; }
+.life-eo-sec { padding: 26px 30px; }
+.life-eo-sec-head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.life-eo-icon { flex: none; width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; font-size: 20px; font-weight: 800; background: var(--life-light-gray); color: var(--life-navy); }
+.life-eo-sec-title { font-size: 22px; font-weight: 700; line-height: 1.2; letter-spacing: -0.2px; color: var(--life-ink); }
+.life-eo-body { display: grid; gap: 14px; }
+.life-eo-doc .life-md { font-size: 17px; line-height: 1.7; gap: 12px; color: var(--life-body); }
+.life-eo-doc .life-md ul, .life-eo-doc .life-md ol { gap: 10px; }
+.life-eo-doc .life-md li { gap: 12px; }
+.life-eo-doc .life-md ol li::before { font-size: 15px; min-width: 20px; line-height: 1.7; }
+.life-eo-doc .life-md-table { font-size: 15px; }
+.life-eo-headline { margin: 0; padding: 2px 0 2px 16px; border-left: 4px solid var(--life-magenta); font-size: 21px; line-height: 1.4; font-weight: 700; color: var(--life-ink); }
+.life-eo-label { margin: 6px 0 -6px; font-size: 12px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; color: var(--life-muted); }
+.life-eo-sub { margin: 8px 0 -6px; font-size: 17px; font-weight: 700; color: var(--life-ink); }
+.life-eo-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.life-eo-chips .life-badge { font-size: 14px; font-weight: 600; padding: 5px 12px; }
+.life-eo-merps { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.life-eo-merp { background: var(--life-surface-2); border-radius: 10px; padding: 12px 14px; }
+.life-eo-merp-v { margin-top: 4px; font-size: 18px; font-weight: 700; color: var(--life-ink); }
+.life-eo-callout { border-radius: 10px; padding: 14px 18px; font-size: 17px; line-height: 1.6; color: var(--life-ink); }
+.life-eo-callout b { display: block; margin-bottom: 4px; font-size: 12px; letter-spacing: 0.6px; text-transform: uppercase; }
+.life-eo-callout.is-struggle { background: var(--life-pink-bg); }
+.life-eo-callout.is-struggle b { color: var(--life-pink-ink); }
+.life-eo-callout.is-success { background: var(--life-ok-bg); }
+.life-eo-callout.is-success b { color: var(--life-ok-ink); }
+.life-eo-grid .life-stat-v { font-size: 28px; }
+@media (max-width: 640px) {
+  .life-eo-sec { padding: 18px; }
+  .life-eo-doc .life-md, .life-eo-callout { font-size: 16px; }
+  .life-eo-headline { font-size: 19px; }
+  .life-eo-sec-title { font-size: 19px; }
+}
+
+/* EO section editing (EoEditable) */
+.life-eo-sec-bar { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.life-eo-sec-bar .life-eo-sec-head { flex: 1; min-width: 0; }
+.life-eo-sec-bar.is-bare { justify-content: flex-end; margin: -8px -10px 4px 0; }
+.life-eo-edit { flex: none; background: none; border: 1px solid transparent; border-radius: 8px; padding: 5px 10px; font: inherit; font-size: 13px; font-weight: 600; color: var(--life-muted); cursor: pointer; transition: border-color 0.15s, color 0.15s; }
+.life-eo-sec:hover .life-eo-edit, .life-eo-edit:focus-visible { border-color: var(--life-line); color: var(--life-blue); }
+.life-eo-edit:focus-visible { outline: none; box-shadow: var(--life-focus); }
+.life-eo-form { display: grid; gap: 10px; }
+.life-main .life-eo-form textarea { width: 100%; border: 1px solid var(--life-line); border-radius: 10px; padding: 12px 14px; font: inherit; font-size: 15px; line-height: 1.6; color: var(--life-ink); background: var(--life-surface); resize: vertical; }
+.life-main .life-eo-form textarea:focus { outline: none; border-color: var(--life-blue); box-shadow: var(--life-focus); }
+.life-eo-form-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.life-eo-form-foot .life-btn.is-saved { background: var(--life-ok-ink); border-color: var(--life-ok-ink); }
+.life-eo-form-hint { font-size: 12px; color: var(--life-muted); }
