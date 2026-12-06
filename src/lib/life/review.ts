@@ -110,19 +110,27 @@ export function renderEoMarkdown(eo: EoUpdate): string {
   return lines.join('\n').trimEnd() + '\n';
 }
 
-// ===== Claude EO draft =====
+// ===== Claude month-review draft =====
+// The month-end review (`month_reviews`): graded on the month's goals and how much
+// got done, with health first. The EO forum update is written by hand on forum days,
+// so the cron never drafts it; past forum updates are only read as material.
 
-const sectionSchema = {
-  type: 'object',
-  additionalProperties: false,
-  required: ['feelings', 'headline', 'impact'],
-  properties: { feelings: { type: 'string' }, headline: { type: 'string' }, impact: { type: 'string' } },
+type MonthReviewDraft = {
+  headline: string;
+  summary: string;
+  grade_health: string;
+  grade_business: string;
+  health_md: string;
+  business_md: string;
+  moves_md: string;
+  numbers: string[];
+  closing: string;
 };
 
-async function draftEo(period: string, material: string, examples: string[], lastGoals: string[]): Promise<EoUpdate | null> {
+async function draftMonthReview(period: string, material: string, example: string | null): Promise<MonthReviewDraft | null> {
   if (!process.env.ANTHROPIC_API_KEY || !material.trim()) return null;
   const client = new Anthropic();
-
+  const str = { type: 'string' };
   const response = await client.beta.messages.create({
     model: 'claude-sonnet-5-5',
     max_tokens: 16000,
@@ -135,60 +143,39 @@ async function draftEo(period: string, material: string, examples: string[], las
         schema: {
           type: 'object',
           additionalProperties: false,
-          required: ['merps', 'struggle', 'success', 'updates', 'last_goals', 'next_goals'],
+          required: ['headline', 'summary', 'grade_health', 'grade_business', 'health_md', 'business_md', 'moves_md', 'numbers', 'closing'],
           properties: {
-            merps: {
-              type: 'object',
-              additionalProperties: false,
-              required: EO_MERPS.map(([k]) => k),
-              properties: Object.fromEntries(EO_MERPS.map(([k]) => [k, { type: 'string' }])),
-            },
-            struggle: { type: 'string' },
-            success: { type: 'string' },
-            updates: {
-              type: 'object',
-              additionalProperties: false,
-              required: EO_SECTIONS.map(([k]) => k),
-              properties: Object.fromEntries(EO_SECTIONS.map(([k]) => [k, sectionSchema])),
-            },
-            last_goals: {
-              type: 'array',
-              items: {
-                type: 'object',
-                additionalProperties: false,
-                required: ['title', 'status'],
-                properties: { title: { type: 'string' }, status: { type: 'string', enum: [...GOAL_STATUSES] } },
-              },
-            },
-            next_goals: {
-              type: 'object',
-              additionalProperties: false,
-              required: ['personal', 'business'],
-              properties: { personal: { type: 'string' }, business: { type: 'string' } },
-            },
+            headline: str,
+            summary: str,
+            grade_health: str,
+            grade_business: str,
+            health_md: str,
+            business_md: str,
+            moves_md: str,
+            numbers: { type: 'array', items: str },
+            closing: str,
           },
         },
       },
     },
     system:
-      `You draft the monthly EO forum update for its one author${ownerFirstName() ? `, ${ownerFirstName()},` : ''} from their own data for the month. ` +
-      'Write in their voice, first person, matching the examples of their past updates: plain, honest, specific. ' +
-      'MERPS: one word each for mental, emotional, relationship, physical and spiritual state. ' +
-      'Struggle and success: one short line each. ' +
-      'Four updates (business, family = family and friends, personal = health and habits, community = EO and wider community): ' +
-      'feelings is two to four comma-separated feeling words; headline is one sentence; impact is one or two short paragraphs on why it matters. ' +
-      'Last 30 day goals: rate each of last month\'s goals green (done), yellow (partly) or red (missed) from the evidence in the material; ' +
-      'if you cannot tell, use yellow. Keep the goal wording as given. If no goals are given, use the 30 day goals in the most recent past update, or return an empty list. ' +
-      'Next 30 day goals: exactly one personal goal and one business goal, each short and concrete, following from this month, in their words. ' +
-      'Use only facts in the material. Never invent numbers, names or events. ' +
-      'If the material says nothing about a section, return empty strings for it rather than guessing. Do not use em dashes.',
+      `You draft the month-end review for its one author${ownerFirstName() ? `, ${ownerFirstName()},` : ''} from their own data. ` +
+      'The review is an evaluation of the month: did they hit the goals they set (monthly and weekly goals, health and business), ' +
+      'how productive were they (to-dos done, done on the planned day, what is still open), and what the numbers say. ' +
+      'Write in their voice, first person, plain and honest, matching the example review. ' +
+      'headline: one line, no period, no colon. summary: two sentences. Grades: a letter grade with optional + or -, health and business separately. ' +
+      'health_md: a markdown table of the health goals with result and ✅/🟡/❌, then a short table of the key numbers against last month, then "**The read:**" in two to four sentences. ' +
+      'business_md: a markdown table of the business goals with result and ✅/🟡/❌, then an "**Output**" list on to-dos done and still open, then "**The pattern.**" in two or three sentences. ' +
+      'moves_md: a numbered markdown list using "1." for every item, health moves first, each marked 🏋️, built from next month\'s goals where they exist. ' +
+      'numbers: four to six short targets for next month. closing: one or two questions to sit with. ' +
+      'Forum updates and journal entries are context for why things happened, not the thing being graded. ' +
+      'Use only facts in the material. Never invent numbers, names or events. Do not use em dashes.',
     messages: [
       {
         role: 'user',
         content:
-          `<past_updates>\n${examples.map((e) => `<update>\n${e}\n</update>`).join('\n')}\n</past_updates>\n\n` +
-          (lastGoals.length ? `<last_month_goals>\n${lastGoals.map((g) => `- ${g}`).join('\n')}\n</last_month_goals>\n\n` : '') +
-          `<month name="${periodLabel(period)}">\n${material}\n</month>\n\nDraft the update for ${periodLabel(period)}.`,
+          (example ? `<example_review>\n${example}\n</example_review>\n\n` : '') +
+          `<month name="${periodLabel(period)}">\n${material}\n</month>\n\nDraft the review for ${periodLabel(period)}.`,
       },
     ],
   });
@@ -196,18 +183,10 @@ async function draftEo(period: string, material: string, examples: string[], las
   if (response.stop_reason === 'refusal') return null;
   const text = response.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('');
   try {
-    const parsed = JSON.parse(text) as Required<Pick<EoUpdate, 'merps' | 'struggle' | 'success' | 'updates' | 'last_goals' | 'next_goals'>>;
-    return { ...parsed, drafted_at: new Date().toISOString() };
+    return JSON.parse(text) as MonthReviewDraft;
   } catch {
     return null;
   }
-}
-
-// The MERPS-to-community part of a past forum doc: the rest is the meeting template.
-function eoExample(body: string): string | null {
-  const start = body.search(/merps/i);
-  if (start < 0) return null;
-  return body.slice(start, start + 6000).trim();
 }
 
 // ===== Draft builder (W6) =====
@@ -215,17 +194,17 @@ function eoExample(body: string): string | null {
 export type DraftResult = {
   period: string;
   reviewId: string | null;
-  action: 'inserted' | 'updated' | 'merged' | 'skipped_done';
+  action: 'inserted' | 'skipped_exists' | 'not_drafted';
   drafted: boolean;
   goalsChecked: number;
 };
 
-// `force` redrafts the EO update even if the owner already edited it.
+// `force` redrafts the month review even if one already exists.
 export async function buildReviewDraft(period: string, opts: { force?: boolean } = {}): Promise<DraftResult> {
   const finish = await startRun('review');
   try {
     const result = await build(period, opts.force ?? false);
-    await finish({ itemsIn: 1, itemsOut: result.action === 'skipped_done' ? 0 : 1 });
+    await finish({ itemsIn: 1, itemsOut: result.drafted ? 1 : 0, error: result.action === 'not_drafted' ? 'Month review draft failed' : undefined });
     return result;
   } catch (e) {
     await finish({ error: e instanceof Error ? e.message : String(e) });
@@ -233,16 +212,19 @@ export async function buildReviewDraft(period: string, opts: { force?: boolean }
   }
 }
 
+type Todo = { title: string; added_on: string; done_on: string | null; dropped_on: string | null; planned_on: string | null };
+
 async function build(period: string, force: boolean): Promise<DraftResult> {
   const db = lifeAdmin;
   const owner = await getOwnerId();
   const from = periodStart(period);
   const to = periodEnd(period);
+  const next = shiftPeriod(period, 1);
 
   const [areas, metrics] = await Promise.all([getAreas(db), getMetrics(db)]);
   const areaSlug = new Map(areas.map((a) => [a.id, a.slug]));
 
-  const [summaries, trips, journalCounts, entriesRes, recordsRes, pastRes, prevRes] = await Promise.all([
+  const [summaries, trips, journalCounts, entriesRes, recordsRes, goalsRes, todosRes, prevRes, existingRes] = await Promise.all([
     getMetricSummaries(db, metrics, period),
     tripsOverlapping(db, from, to),
     countEntriesByMonth(db, 'journal', shiftPeriod(period, -12), period),
@@ -254,44 +236,23 @@ async function build(period: string, force: boolean): Promise<DraftResult> {
       .lte('entry_date', to)
       .order('entry_date'),
     db.from('records').select('area_id, kind, title, started_on').gte('started_on', from).lte('started_on', to).order('started_on'),
-    db.from('entries').select('entry_date, body_md').eq('kind', 'eo_update').lte('entry_date', to).order('entry_date', { ascending: false }).limit(8),
-    db.from('reviews').select('eo').eq('owner_id', owner).eq('period', shiftPeriod(period, -1)).maybeSingle(),
+    db.from('goals').select('title, horizon, period, due_on, status, track').neq('horizon', 'vision').neq('status', 'dropped').gte('due_on', from).order('due_on'),
+    db
+      .from('todos')
+      .select('title, added_on, done_on, dropped_on, planned_on')
+      .or(`and(done_on.gte.${from},done_on.lte.${to}),and(added_on.gte.${from},added_on.lte.${to}),and(planned_on.gte.${from},planned_on.lte.${to})`)
+      .limit(5000),
+    db.from('month_reviews').select('period, headline, health_md, business_md, moves_md, numbers').eq('owner_id', owner).lt('period', period).order('period', { ascending: false }).limit(1).maybeSingle(),
+    db.from('month_reviews').select('id').eq('owner_id', owner).eq('period', period).maybeSingle(),
   ]);
-  if (entriesRes.error) throw new Error(entriesRes.error.message);
-  if (recordsRes.error) throw new Error(recordsRes.error.message);
-  if (pastRes.error) throw new Error(pastRes.error.message);
-  const prevNext = (prevRes.data?.eo as EoUpdate | undefined)?.next_goals;
-  const lastGoals = [prevNext?.personal && `Personal: ${prevNext.personal}`, prevNext?.business && `Business: ${prevNext.business}`].filter(
-    (g): g is string => !!g
-  );
+  for (const r of [entriesRes, recordsRes, goalsRes, todosRes, prevRes, existingRes]) if (r.error) throw new Error(r.error.message);
 
-  const monthEntries = (entriesRes.data ?? []) as { area_id: string | null; kind: string; entry_date: string; title: string | null; body_md: string }[];
-  // If a forum update was already written this month, draft only what came after it.
-  const since = monthEntries.filter((e) => e.kind === 'eo_update').at(-1)?.entry_date ?? null;
-  const entries = since ? monthEntries.filter((e) => e.entry_date > since) : monthEntries;
+  const entries = (entriesRes.data ?? []) as { area_id: string | null; kind: string; entry_date: string; title: string | null; body_md: string }[];
   const records = (recordsRes.data ?? []) as { area_id: string; kind: string; title: string; started_on: string | null }[];
   const nightsAway = trips.reduce((n, t) => n + nightsInRange(t, from, to), 0);
-
-  // Material for Claude: the month's numbers, trips, records and writing.
-  const numbers = summaries
-    .filter((s) => s.value !== null)
-    .map((s) => `${s.metric.name}: ${Math.round(s.value! * 10) / 10}${s.metric.unit ? ` ${s.metric.unit}` : ''}${s.prev !== null ? ` (last month ${Math.round(s.prev * 10) / 10})` : ''}`);
-  const material = [
-    numbers.length ? `<numbers>\n${numbers.join('\n')}\n</numbers>` : '',
-    trips.length ? `<trips>\n${trips.map((t) => `${t.start_on} to ${t.end_on ?? 'open'}: ${t.title} (${t.purpose})`).join('\n')}\n</trips>` : '',
-    records.length ? `<records>\n${records.map((r) => `${r.started_on ?? ''} ${r.kind}: ${r.title}`).join('\n')}\n</records>` : '',
-    ...entries.map((e) => `<${e.kind} date="${e.entry_date}" area="${(e.area_id && areaSlug.get(e.area_id)) || ''}">\n${e.title ?? ''}\n${e.body_md.slice(0, 4000)}\n</${e.kind}>`),
-  ]
-    .filter(Boolean)
-    .join('\n\n');
-  const examples = ((pastRes.data ?? []) as { entry_date: string; body_md: string }[])
-    .filter((e) => (since ? e.entry_date <= since : e.entry_date < from))
-    .map((e) => eoExample(e.body_md))
-    .filter((e): e is string => !!e)
-    .slice(0, 3);
-
   const goalsChecked = await checkDueGoals(to, metrics);
 
+  // Snapshot of the month's numbers, kept on `reviews` for the review page's material card.
   const autoSummary: AutoSummary = {
     generated_at: new Date().toISOString(),
     period,
@@ -311,54 +272,89 @@ async function build(period: string, force: boolean): Promise<DraftResult> {
     records: records.map((r) => ({ area: areaSlug.get(r.area_id) ?? '', title: r.title, kind: r.kind, started_on: r.started_on })),
     goals_checked: goalsChecked,
   };
+  const { data: snap, error: snapErr } = await db.from('reviews').select('id, auto_summary').eq('owner_id', owner).eq('period', period).maybeSingle();
+  if (snapErr) throw new Error(snapErr.message);
+  const { error: autoErr } = snap
+    ? await db.from('reviews').update({ auto_summary: { ...((snap.auto_summary as object) ?? {}), ...autoSummary } }).eq('id', snap.id)
+    : await db.from('reviews').insert({ owner_id: owner, period, status: 'draft', auto_summary: autoSummary });
+  if (autoErr) throw new Error(autoErr.message);
 
-  const { data: existing, error: exErr } = await db
-    .from('reviews')
-    .select('id, status, entry_id, auto_summary, eo')
-    .eq('owner_id', owner)
-    .eq('period', period)
-    .maybeSingle();
-  if (exErr) throw new Error(exErr.message);
+  const existingId = (existingRes.data as { id: string } | null)?.id ?? null;
+  const base = { period, reviewId: existingId, goalsChecked: goalsChecked.length };
+  // Never overwrite a review the owner has started, unless asked to.
+  if (existingId && !force) return { ...base, drafted: false, action: 'skipped_exists' };
 
-  const base = { period, reviewId: (existing?.id as string | undefined) ?? null, goalsChecked: goalsChecked.length };
+  // To-dos: what got done, on the planned day or not, and what was left open.
+  const inMonth = (d: string | null) => !!d && d >= from && d <= to;
+  const todos = (todosRes.data ?? []) as Todo[];
+  const done = todos.filter((t) => inMonth(t.done_on));
+  const planned = todos.filter((t) => inMonth(t.planned_on));
+  const onPlan = planned.filter((t) => t.done_on && t.done_on <= t.planned_on!).length;
+  const stillOpen = todos.filter((t) => inMonth(t.added_on) && !t.done_on && !t.dropped_on);
+  const shipped = done.filter((t) => /^[^:]{2,40}: /.test(t.title) && /\(#\d+\)|^[A-Z][\w ]+: (feat|fix|chore|docs)/.test(t.title)).length;
 
-  if (existing?.entry_id && !force) {
-    // Imported from an EO update: keep everything the owner wrote, merge numbers in.
-    const merged = { ...((existing.auto_summary as object) ?? {}), ...autoSummary };
-    const { error } = await db.from('reviews').update({ auto_summary: merged }).eq('id', existing.id);
-    if (error) throw new Error(error.message);
-    return { ...base, drafted: false, action: 'merged' };
-  }
-  if (existing?.status === 'done' && !force) return { ...base, drafted: false, action: 'skipped_done' };
+  const numbers = summaries
+    .filter((s) => s.value !== null)
+    .map((s) => `${s.metric.name}: ${Math.round(s.value! * 10) / 10}${s.metric.unit ? ` ${s.metric.unit}` : ''}${s.prev !== null ? ` (last month ${Math.round(s.prev * 10) / 10})` : ''}`);
+  // Nutrition: how many days had food logged (the averages above are per logged day).
+  const { data: foodDays } = await db.from('food_log').select('eaten_on').eq('owner_id', owner).gte('eaten_on', from).lte('eaten_on', to).limit(5000);
+  const loggedDays = new Set((foodDays ?? []).map((r) => r.eaten_on as string)).size;
+  if (loggedDays) numbers.push(`Days with food logged: ${loggedDays} of ${Number(to.slice(8, 10))}`);
+  const goals = (goalsRes.data ?? []) as { title: string; horizon: string; period: string | null; due_on: string; status: string; track: string | null }[];
+  const prev = prevRes.data as { period: string; headline: string | null; health_md: string; business_md: string; moves_md: string; numbers: string[] } | null;
 
-  // Never overwrite the owner's edits unless asked to.
-  const edited = !!(existing?.eo as EoUpdate | undefined)?.edited_at;
-  const eo = edited && !force ? null : await draftEo(period, material, examples, lastGoals);
-  const patch = { auto_summary: autoSummary, ...(eo ? { eo: since ? { ...eo, since } : eo, status: 'draft' } : {}) };
+  const material = [
+    goals.length
+      ? `<goals>\n${goals
+          .filter((g) => g.due_on <= periodEnd(next))
+          .map((g) => `${g.horizon} ${g.period ?? ''} due ${g.due_on} [${g.track ?? ''}] status=${g.status}: ${g.title}`)
+          .join('\n')}\n</goals>`
+      : '',
+    prev ? `<last_month_moves period="${prev.period}">\n${prev.moves_md}\nTargets: ${prev.numbers.join('; ')}\n</last_month_moves>` : '',
+    `<todos>\nDone this month: ${done.length} (about ${shipped} of them are shipped code PRs logged automatically)\nPlanned for a day this month: ${planned.length}, done on or before that day: ${onPlan}\nAdded this month and still open: ${stillOpen.length}\nDone: ${done.map((t) => t.title.slice(0, 80)).join('; ').slice(0, 8000)}\nStill open: ${stillOpen.map((t) => t.title.slice(0, 80)).join('; ').slice(0, 3000)}\n</todos>`,
+    numbers.length ? `<numbers>\n${numbers.join('\n')}\n</numbers>` : '',
+    trips.length ? `<trips>\n${trips.map((t) => `${t.start_on} to ${t.end_on ?? 'open'}: ${t.title} (${t.purpose})`).join('\n')}\n</trips>` : '',
+    records.length ? `<records>\n${records.map((r) => `${r.started_on ?? ''} ${r.kind}: ${r.title}`).join('\n')}\n</records>` : '',
+    ...entries.map((e) => `<${e.kind} date="${e.entry_date}" area="${(e.area_id && areaSlug.get(e.area_id)) || ''}">\n${e.title ?? ''}\n${e.body_md.slice(0, 3000)}\n</${e.kind}>`),
+  ]
+    .filter(Boolean)
+    .join('\n\n');
 
-  if (!existing) {
-    const { data, error } = await db
-      .from('reviews')
-      .insert({ owner_id: owner, period, status: 'draft', ...patch })
-      .select('id')
-      .single();
-    if (error) throw new Error(error.message);
+  const example = prev ? `${prev.headline ?? ''}\n\n${prev.health_md}\n\n${prev.business_md}` : null;
+  const draft = await draftMonthReview(period, material, example);
+  if (!draft) return { ...base, drafted: false, action: 'not_drafted' };
+
+  const row = {
+    owner_id: owner,
+    period,
+    headline: draft.headline.slice(0, 200),
+    summary: draft.summary.slice(0, 1000),
+    grade_health: draft.grade_health.slice(0, 3),
+    grade_business: draft.grade_business.slice(0, 3),
+    health_md: draft.health_md,
+    business_md: draft.business_md,
+    moves_md: draft.moves_md,
+    numbers: draft.numbers.slice(0, 12),
+    closing: draft.closing.slice(0, 300),
+    status: 'draft',
+  };
+  const { data, error } = await db.from('month_reviews').upsert(row, { onConflict: 'owner_id,period' }).select('id').single();
+  if (error) throw new Error(error.message);
+
+  if (!existingId) {
     // A new draft needs the owner: put it on today's to-do list, at the end of today's items.
     const today = localToday();
     const { data: last } = await db.from('todos').select('sort_order').eq('owner_id', owner).order('sort_order', { ascending: false }).limit(1);
     const { error: todoErr } = await db.from('todos').insert({
       owner_id: owner,
-      title: `Do the ${periodLabel(period, 'long')} review`,
+      title: `Read and edit the ${periodLabel(period, 'long')} review`,
       added_on: today,
       planned_on: today,
       sort_order: (last?.[0]?.sort_order ?? 0) + 1,
     });
     if (todoErr) throw new Error(todoErr.message);
-    return { ...base, reviewId: data.id, drafted: !!eo, action: 'inserted' };
   }
-  const { error } = await db.from('reviews').update(patch).eq('id', existing.id);
-  if (error) throw new Error(error.message);
-  return { ...base, drafted: !!eo, action: 'updated' };
+  return { ...base, reviewId: data.id as string, drafted: true, action: 'inserted' };
 }
 
 // Open goals due on or before `asOf` with a metric and target: hit or missed

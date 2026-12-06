@@ -3,33 +3,28 @@
 import { revalidatePath } from 'next/cache';
 import { requireOwner } from '@/lib/life/auth';
 import { isPeriod } from '@/lib/life/metrics';
-
-function str(fd: FormData, key: string): string | null {
-  const v = fd.get(key);
-  if (typeof v !== 'string') return null;
-  const t = v.trim();
-  return t === '' ? null : t;
-}
+import { monthReviewRow } from '@/lib/life/month-review';
 
 // Saves the month-end review (all fields), creating the row on first save.
 export async function saveMonthReview(formData: FormData) {
   const { supabase } = await requireOwner();
-  const period = str(formData, 'period');
+  const period = formData.get('period');
   if (!isPeriod(period)) throw new Error('Invalid month');
-  const status = str(formData, 'status') === 'done' ? 'done' : 'draft';
-  const row = {
-    period,
-    headline: str(formData, 'headline')?.slice(0, 200) ?? null,
-    summary: str(formData, 'summary')?.slice(0, 1000) ?? null,
-    grade_health: str(formData, 'grade_health')?.slice(0, 3) ?? null,
-    grade_business: str(formData, 'grade_business')?.slice(0, 3) ?? null,
-    health_md: str(formData, 'health_md') ?? '',
-    business_md: str(formData, 'business_md') ?? '',
-    moves_md: str(formData, 'moves_md') ?? '',
-    numbers: (str(formData, 'numbers') ?? '').split(/\n|,/).map((s) => s.trim()).filter(Boolean).slice(0, 12),
-    closing: str(formData, 'closing')?.slice(0, 300) ?? null,
-    status,
+  const text = (k: string) => {
+    const v = formData.get(k);
+    return typeof v === 'string' ? v : null;
   };
+  const row = monthReviewRow(period, text('status') === 'done' ? 'done' : 'draft', {
+    headline: text('headline'),
+    summary: text('summary'),
+    grade_health: text('grade_health'),
+    grade_business: text('grade_business'),
+    health_md: text('health_md'),
+    business_md: text('business_md'),
+    moves_md: text('moves_md'),
+    numbers: text('numbers'),
+    closing: text('closing'),
+  });
   const { error } = await supabase.from('month_reviews').upsert(row, { onConflict: 'owner_id,period' });
   if (error) throw new Error(error.message);
   revalidatePath(`/life/review/${period}`);

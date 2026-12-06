@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { requireOwner } from '@/lib/life/auth';
 import { localToday } from '@/lib/life/metrics';
-import { CATEGORIES, STATUSES } from './options';
+import { loginProblem } from '@/lib/life/shared/settings';
 
 function str(fd: FormData, key: string): string | null {
   const v = fd.get(key);
@@ -11,25 +11,20 @@ function str(fd: FormData, key: string): string | null {
   return s ? s.slice(0, 500) : null;
 }
 
-// The inventory never holds a secret. A long run of digits in free text is
-// almost always a card or bank account number, so it is turned away.
-const LONG_NUMBER = /(?:\d[ -]?){12,}/;
-
+// The checks (including turning away card and account numbers) are shared
+// with the iPhone app: loginProblem in src/lib/life/shared/settings.ts.
 export async function saveLogin(fd: FormData) {
   const { supabase } = await requireOwner();
   const id = str(fd, 'id');
   const name = str(fd, 'name');
-  if (!name) throw new Error('Give the account a name');
   const category = str(fd, 'category') ?? 'other';
   const status = str(fd, 'status') ?? 'active';
-  if (!CATEGORIES.includes(category as never) || !STATUSES.includes(status as never)) throw new Error('Invalid category or status');
   const last4 = str(fd, 'card_last4');
-  if (last4 && !/^\d{4}$/.test(last4)) throw new Error('Card: the last four digits only');
   const expires = str(fd, 'card_expires');
-  if (expires && !/^\d{4}-\d{2}$/.test(expires)) throw new Error('Card expiry must be a month');
   const login = str(fd, 'login');
   const notes = str(fd, 'notes');
-  if ([login, notes].some((s) => s && LONG_NUMBER.test(s))) throw new Error('That looks like a card or account number. Keep it in the password manager.');
+  const problem = loginProblem({ name, category, status, card_last4: last4, card_expires: expires, login, notes });
+  if (problem || !name) throw new Error(problem ?? 'Give the account a name');
 
   const row = {
     name,

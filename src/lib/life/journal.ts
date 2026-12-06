@@ -1,13 +1,12 @@
 import 'server-only';
 import { addDays, daysBetween, type Db } from './metrics';
 import { parseRoutineDay } from './focus-parse';
+import type { DayFields } from './shared/journal-fields';
 
 // The journal, written in the app. A day is four things: the One Thing,
-// three gratitudes, No Holds Barred, and the to-do list. The first three are
-// stored as `entries.fields` and rendered to body_md in the same shape as
-// the Notion template, so the ladder, search and Ask read one format.
-// one_thing is the business One Thing (the Notion template's "Today" line); one_thing_health the health one.
-export type DayFields = { one_thing: string; one_thing_health: string; gratitude: string[]; nhb: string };
+// three gratitudes, No Holds Barred, and the to-do list. The written fields
+// and their markdown live in ./shared/journal-fields (the iPhone app uses them too).
+export { EMPTY_FIELDS, dayFields, dayTitle, isDateKey, parseRoutine, renderDay, type DayFields, type RoutineStep } from './shared/journal-fields';
 
 export type JournalEntry = {
   id: string;
@@ -33,34 +32,6 @@ export type TodoNode = Todo & { children: Todo[] };
 
 // Items and sub-items ticked off on `date`.
 export const doneCount = (done: TodoNode[], date: string) => done.reduce((n, d) => n + (d.done_on === date ? 1 : 0) + d.children.length, 0);
-
-export const EMPTY_FIELDS: DayFields = { one_thing: '', one_thing_health: '', gratitude: ['', '', ''], nhb: '' };
-
-// Rows written before the health line exist without it.
-export function dayFields(stored: Partial<DayFields> | null | undefined): DayFields {
-  return { ...EMPTY_FIELDS, ...(stored ?? {}) };
-}
-
-export function renderDay(f: DayFields): string {
-  const lines: string[] = ['### **Morning Gratitude **🙏🏽', ''];
-  for (const g of f.gratitude.map((s) => s.trim()).filter(Boolean)) lines.push(`- ${g}`);
-  lines.push('');
-  if (f.nhb.trim()) lines.push('**General Journal: No Holds Barred**', '', f.nhb.trim(), '');
-  lines.push('#  ❶ **The One Thing**', '', `**Today**: ${f.one_thing.trim()}`);
-  if (f.one_thing_health.trim()) lines.push(`**Health**: ${f.one_thing_health.trim()}`);
-  lines.push('');
-  return lines.join('\n');
-}
-
-export function dayTitle(dayNo: number | null, f: DayFields): string {
-  const head = dayNo ? `Day ${dayNo}` : 'Journal';
-  const thing = f.one_thing.trim() || f.one_thing_health.trim();
-  return thing ? `${head} - ${thing}` : head;
-}
-
-export function isDateKey(s: unknown): s is string {
-  return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`));
-}
 
 // Day N of the routine: the latest titled day on or before `date`, carried forward.
 export async function getDayNumber(db: Db, date: string): Promise<number | null> {
@@ -138,24 +109,6 @@ export async function getPinnedReferences(db: Db): Promise<Reference[]> {
     // Drop the block's own heading; the rail supplies one.
     const lines = row.body_md.split('\n').filter((l, i) => !(i === 0 && /^#{1,4}\s/.test(l)));
     out.push({ key: ref.key, title: ref.title, entry_date: row.entry_date, lines });
-  }
-  return out;
-}
-
-// The daily routine table → time and activity, for the reminder in the rail.
-export type RoutineStep = { time: string; activity: string };
-export function parseRoutine(lines: string[]): RoutineStep[] {
-  const out: RoutineStep[] = [];
-  for (const raw of lines) {
-    const line = raw.trim();
-    if (!line.startsWith('|') || /^\|\s*-{2,}/.test(line)) continue;
-    const cells = line.replace(/^\||\|$/g, '').split('|').map((c) => c.trim().replace(/\*\*/g, ''));
-    if (cells.length < 2) continue;
-    if (/^time$/i.test(cells[0])) continue;
-    const time = cells[0].replace(/\s+/g, '');
-    const activity = cells[1].replace(/[✅❌🟡]/g, '').trim();
-    if (!activity) continue;
-    out.push({ time, activity });
   }
   return out;
 }

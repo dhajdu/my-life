@@ -5,20 +5,13 @@ import { Card, Chip, PageHeader } from '@/components/life/ui';
 import { Bloodwork } from '@/components/life/health/Bloodwork';
 import { getLongGoals } from '@/lib/life/focus';
 import { getLabs } from '@/lib/life/labs';
-import { formatDate, localToday } from '@/lib/life/metrics';
+import { localToday } from '@/lib/life/metrics';
+import { MEDICAL_KINDS, medicalWhen, showMedicalNote } from '@/lib/life/shared/records';
 
 export const metadata: Metadata = { title: 'Medical', robots: { index: false, follow: false } };
 
 type RecordRow = { id: string; kind: string; title: string; started_on: string | null; ended_on: string | null; date_precision: string; notes: string | null };
 type LinkRow = { from_id: string; to_id: string };
-
-function when(r: RecordRow): string {
-  if (!r.started_on) return r.notes?.match(/^(Age \d+|Between .+?)(\.|$)/)?.[1] ?? 'Date unknown';
-  if (r.date_precision === 'year') return r.started_on.slice(0, 4);
-  if (r.date_precision === 'approx') return `About ${r.started_on.slice(0, 4)}`;
-  if (r.date_precision === 'month') return formatDate(r.started_on, { month: 'short', year: 'numeric' });
-  return formatDate(r.started_on);
-}
 
 // Bloodwork and the medical record: surgeries, injuries, lab panels, with their documents.
 export default async function MedicalPage() {
@@ -30,7 +23,7 @@ export default async function MedicalPage() {
     supabase
       .from('records')
       .select('id, kind, title, started_on, ended_on, date_precision, notes')
-      .in('kind', ['surgery', 'injury', 'lab', 'diagnosis', 'hospital'])
+      .in('kind', MEDICAL_KINDS)
       .order('started_on', { ascending: false, nullsFirst: false }),
   ]);
   const labGoals = goals
@@ -58,11 +51,11 @@ export default async function MedicalPage() {
               {records.map((r) => (
                 <li key={r.id} className="relative pl-4 pb-4 last:pb-0">
                   <span className="absolute -left-[5px] top-1.5 w-2 h-2 rounded-full bg-navy" />
-                  <p className="text-xs text-muted">{when(r)}</p>
+                  <p className="text-xs text-muted">{medicalWhen(r)}</p>
                   <p className="text-sm font-semibold text-navy">
                     {r.title} <Chip tone={r.kind === 'lab' ? 'blue' : r.kind === 'surgery' ? 'magenta' : 'gray'}>{r.kind}</Chip>
                   </p>
-                  {r.notes && !r.notes.startsWith('Out of range:') && !r.notes.startsWith('Everything in range') && <p className="text-xs text-body-text mt-0.5">{r.notes}</p>}
+                  {showMedicalNote(r.notes) && <p className="text-xs text-body-text mt-0.5">{r.notes}</p>}
                   {docByRecord.get(r.id) && (
                     <Link href={`/api/life/documents/${docByRecord.get(r.id)}`} target="_blank" className="text-xs font-semibold text-blue">
                       Document

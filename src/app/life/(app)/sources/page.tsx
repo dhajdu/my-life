@@ -2,32 +2,13 @@ import type { Metadata } from 'next';
 import { requireOwner } from '@/lib/life/auth';
 import { PageHeader, Card, Chip, EmptyState, ButtonLink } from '@/components/life/ui';
 import { whoopConfigured, whoopConnection } from '@/lib/life/whoop';
+import { ago, sourceState, type RunRow, type SourceRow } from '@/lib/life/shared/sources';
 
 export const metadata: Metadata = { title: 'Sources', robots: { index: false, follow: false } };
 
-const HOUR = 3_600_000;
-const CADENCE_MS: Record<string, number> = { hourly: HOUR, daily: 24 * HOUR, nightly: 24 * HOUR, weekly: 168 * HOUR, monthly: 744 * HOUR };
-
-type Source = { id: string; slug: string; name: string; method: string; cadence: string; enabled: boolean; last_run_at: string | null; last_status: string | null };
-type Run = { id: string; workflow: string; started_at: string; finished_at: string | null; status: string; items_in: number; items_out: number; error: string | null };
-
-function ago(iso: string | null, now: number) {
-  if (!iso) return 'Never';
-  const mins = Math.round((now - new Date(iso).getTime()) / 60_000);
-  if (mins < 1) return 'Just now';
-  if (mins < 60) return `${mins} min ago`;
-  const hrs = Math.round(mins / 60);
-  if (hrs < 48) return `${hrs} h ago`;
-  return `${Math.round(hrs / 24)} days ago`;
-}
-
-function state(s: Source, now: number): 'ok' | 'warn' | 'off' {
-  if (!s.enabled || !s.last_run_at) return 'off';
-  if (s.last_status?.startsWith('error')) return 'warn';
-  const every = CADENCE_MS[s.cadence];
-  if (every && now - new Date(s.last_run_at).getTime() > 2 * every) return 'warn';
-  return 'ok';
-}
+type Source = SourceRow;
+type Run = RunRow;
+const state = sourceState;
 
 const dot = { ok: 'bg-mint', warn: 'bg-magenta', off: 'bg-border' };
 

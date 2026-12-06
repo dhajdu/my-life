@@ -1,6 +1,6 @@
 # My Life
 
-A private database for one person's life: a daily journal and to-do list, the One Thing ladder (vision, year, month, week and today), goals, a monthly review, health (Apple Health, Whoop, blood tests), travel built from your booking emails, photo memories, a timeline, and Ask, an assistant that answers questions from your own data.
+A private database for one person's life: a daily journal and to-do list with gratitude, the One Thing ladder (vision, year, month, week and today), goals and a track record, health (Whoop, blood tests, a food and calorie tracker, training), travel built from your booking emails, photo memories, a timeline, an EO forum workspace, a marketing calendar, and Ask, an assistant that answers questions from your own data. It comes with an iPhone app (`mobile/`) where every section is a native screen.
 
 Next.js 16 · Supabase · Vercel · Claude. You run your own copy on your own accounts; nobody else, including the people who made it, can see your data.
 
@@ -210,7 +210,16 @@ It fills a week of journal, goals, three months of health readings, a blood pane
 
 ## Updating later
 
-New versions are published to this repo. To take one, merge it into your copy (`git remote add upstream https://github.com/dhajdu/my-life && git fetch upstream && git merge upstream/main`), then apply any new files in `supabase/upgrades/` in number order with psql.
+New versions are published to this repo as releases (watch the repo, Releases only, to hear about them). To take one, ask your agent:
+
+> Update my My Life install from https://github.com/dhajdu/my-life, following "Updating later" in its README.
+
+The steps:
+
+1. Merge it into your copy: `git remote add upstream https://github.com/dhajdu/my-life` (once), then `git fetch upstream && git merge upstream/main`. Push; Vercel redeploys.
+2. Apply each new file in `supabase/upgrades/` once, in number order: `psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -f supabase/upgrades/<file>`.
+3. Run `supabase/02-starter.sql` again with your `owner_email` (Step 3). It is safe to rerun and adds any new starter rows.
+4. Check: sign in, open a page the release notes name, and look for errors.
 
 ## Guides
 

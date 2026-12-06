@@ -1,0 +1,52 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { requireOwner } from '@/lib/life/auth';
+import { PageHeader, buttonClass } from '@/components/life/ui';
+import { DaySummary } from '@/components/life/nutrition/DaySummary';
+import { MealSection } from '@/components/life/nutrition/MealSection';
+import { TargetForm } from '@/components/life/nutrition/TargetForm';
+import { isDateKey, nextDay, prevDay } from '@/lib/life/journal';
+import { formatDate, localToday } from '@/lib/life/metrics';
+import { MEALS, earnBack, getDay, getSeries } from '@/lib/life/nutrition';
+import { NutritionNav } from '@/components/life/nutrition/NutritionNav';
+
+export const metadata: Metadata = { title: 'Nutrition', robots: { index: false, follow: false } };
+
+const BASE = '/life/health/nutrition';
+
+// Today (wireframe A): calories left, macros, and the day's log by meal.
+export default async function NutritionPage({ searchParams }: { searchParams: Promise<{ date?: string | string[] }> }) {
+  const { supabase } = await requireOwner();
+  const sp = await searchParams;
+  const today = localToday();
+  const date = typeof sp.date === 'string' && isDateKey(sp.date) && sp.date <= today ? sp.date : today;
+  const day = await getDay(supabase, date);
+  const earned = day.target?.earn_back_exercise ? earnBack((await getSeries(supabase, date, date)).workout, date) : null;
+  const href = (d: string) => (d === today ? BASE : `${BASE}?date=${d}`);
+  const addHref = (meal: string) => `${BASE}/add?meal=${meal}${date === today ? '' : `&date=${date}`}`;
+  const when = date === today ? 'Today' : formatDate(date, { weekday: 'short', month: 'short', day: 'numeric' });
+
+  return (
+    <div className="max-w-3xl">
+      <PageHeader
+        title="Nutrition"
+        subtitle={date === today ? undefined : formatDate(date, { weekday: 'long', month: 'long', day: 'numeric' })}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <NutritionNav current="today" />
+            <Link href={href(prevDay(date))} className={buttonClass} aria-label="Previous day">‹</Link>
+            {date !== today && <Link href={href(today)} className={buttonClass}>Today</Link>}
+            {date < today && <Link href={href(nextDay(date))} className={buttonClass} aria-label="Next day">›</Link>}
+          </div>
+        }
+      />
+      <div className="space-y-4">
+        <DaySummary totals={day.totals} target={day.target} whenLabel={when} earned={earned} />
+        {MEALS.map((m) => (
+          <MealSection key={m} meal={m} rows={day.byMeal[m]} addHref={addHref(m)} date={date} />
+        ))}
+        <TargetForm target={day.target} open={!day.target} />
+      </div>
+    </div>
+  );
+}

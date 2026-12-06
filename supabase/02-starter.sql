@@ -49,3 +49,19 @@ from (values
 join public.areas a on a.slug = 'body'
 join public.sources s on s.slug = 'lab'
 on conflict (slug) do nothing;
+
+-- Marketing: your brand, slug 'me' (rename it on the Brand page). Made now if
+-- you have already signed in, otherwise at your first sign-in.
+create or replace function public.life_seed_brand() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if lower(new.email) = (select lower(owner_email) from public.life_settings limit 1) then
+    insert into public.brands (owner_id, slug, name) values (new.id, 'me', 'Me') on conflict (slug) do nothing;
+  end if;
+  return new;
+end $$;
+drop trigger if exists life_seed_brand on auth.users;
+create trigger life_seed_brand after insert on auth.users for each row execute function public.life_seed_brand();
+insert into public.brands (owner_id, slug, name)
+select u.id, 'me', 'Me' from auth.users u where lower(u.email) = lower(:'owner_email')
+on conflict (slug) do nothing;

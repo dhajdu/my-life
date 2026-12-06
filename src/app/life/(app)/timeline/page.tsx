@@ -3,11 +3,14 @@ import Link from 'next/link';
 import { requireOwner } from '@/lib/life/auth';
 import { Chip, EmptyState, PageHeader, buttonClass, primaryButtonClass } from '@/components/life/ui';
 import { formatDate, getAreas } from '@/lib/life/metrics';
+import { TIMELINE_KIND_LABEL, TIMELINE_PAGE, timelineGroupKey, timelineGroupLabel, timelineWindow, type TimelineZoom } from '@/lib/life/shared/records';
 
 export const metadata: Metadata = { title: 'Timeline', robots: { index: false, follow: false } };
 
-const PAGE = 50;
-type Zoom = 'decade' | 'year' | 'month';
+const PAGE = TIMELINE_PAGE;
+type Zoom = TimelineZoom;
+const KIND_LABEL = TIMELINE_KIND_LABEL;
+const groupKey = timelineGroupKey;
 
 type Item = {
   key: string;
@@ -19,23 +22,8 @@ type Item = {
   href?: string;
 };
 
-const KIND_LABEL: Record<string, string> = {
-  journal: 'Journal',
-  eo_update: 'EO update',
-  learning: 'Learning',
-  presentation: 'Presentation',
-  note: 'Note',
-  trip: 'Trip',
-};
-
 function one(v: string | string[] | undefined) {
   return typeof v === 'string' ? v : undefined;
-}
-
-function groupKey(date: string, zoom: Zoom) {
-  if (zoom === 'decade') return `${date.slice(0, 3)}0`;
-  if (zoom === 'year') return date.slice(0, 4);
-  return date.slice(0, 7);
 }
 
 export default async function TimelinePage({
@@ -58,16 +46,7 @@ export default async function TimelinePage({
   const areaName = new Map(areas.map((a) => [a.id, a.name]));
 
   // Window: Year zoom inside a decade, Month zoom inside a year.
-  let from: string | null = null;
-  let to: string | null = null;
-  if (at && zoom === 'year') {
-    const d = `${at.slice(0, 3)}0`;
-    from = `${d}-01-01`;
-    to = `${Number(d) + 9}-12-31`;
-  } else if (at && zoom === 'month') {
-    from = `${at}-01-01`;
-    to = `${at}-12-31`;
-  }
+  const { from, to } = timelineWindow(zoom, at);
 
   const limit = page * PAGE + 1;
 
@@ -143,11 +122,7 @@ export default async function TimelinePage({
     return `/life/timeline${s ? `?${s}` : ''}`;
   };
 
-  const groupLabel = (k: string) => {
-    if (zoom === 'decade') return `${k}s`;
-    if (zoom === 'year') return k;
-    return formatDate(`${k}-01`, { month: 'long', year: 'numeric' });
-  };
+  const groupLabel = (k: string) => timelineGroupLabel(k, zoom);
   const groupHref = (k: string) => {
     if (zoom === 'decade') return href({ zoom: 'year', at: k, page: undefined });
     if (zoom === 'year') return href({ zoom: 'month', at: k, page: undefined });

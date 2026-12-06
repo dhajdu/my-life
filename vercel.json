@@ -2,7 +2,10 @@
   "framework": "nextjs",
   "buildCommand": "npm run build",
   "outputDirectory": ".next",
-  "regions": ["iad1"],
+  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- . ':(exclude)mobile' ':(exclude).github/workflows/mobile-*'",
+  "regions": [
+    "iad1"
+  ],
   "crons": [
     {
       "path": "/api/life/cron/whoop",

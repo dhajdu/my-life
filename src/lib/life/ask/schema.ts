@@ -19,7 +19,8 @@ Unqualified table names resolve to public. Only public is readable.
 - metrics: area_id -> areas, slug, name, unit, aggregation (avg|sum|last: how
   daily values roll up to a month), direction (higher_better|lower_better|target),
   source_id -> sources. Slugs: weight_kg, body_fat_pct, steps, workouts,
-  active_kcal, sleep_hours, resting_hr, hrv_ms (body); journal_entries (mind);
+  active_kcal, sleep_hours, resting_hr, hrv_ms, kcal_in, protein_g,
+  carbs_g, fat_g (body); journal_entries (mind);
   nights_away, trips (places).
 - sources: slug (gmail|notion|apple_health|tripit|manual), name, method, cadence,
   enabled, last_run_at, last_status. Connector registry.
@@ -32,6 +33,16 @@ Unqualified table names resolve to public. Only public is readable.
   precision date of 2015-01-01 means "sometime in 2015".
 - measurements: metric_id -> metrics, measured_on date, value numeric. One value
   per metric per day. Monthly roll-up uses metrics.aggregation.
+- foods: name, brand, serving_qty, serving_unit, serving_grams, kcal, protein_g,
+  carbs_g, fat_g, fiber_g, sugar_g, sodium_mg (all per serving), source
+  (off|usda|manual|photo), use_count, last_used_at. The food library.
+- food_log: eaten_on date, meal (breakfast|lunch|dinner|snack), food_id -> foods,
+  name, servings, kcal, protein_g, carbs_g, fat_g (totals for the row),
+  created_via (web|photo|assistant|mobile). One row per thing eaten. Daily
+  totals are also in measurements under metrics kcal_in, protein_g, carbs_g, fat_g.
+- nutrition_targets: starts_on date, kcal, protein_g, carbs_g, fat_g, mode,
+  earn_back_exercise. The target for a day is the latest row with starts_on <= it.
+- meals_saved: name, meal; meals_saved_items: meal_saved_id, food_id, servings.
 - entries: area_id, kind (journal|eo_update|learning|presentation|reference|note),
   entry_date date, title, body_md, external_id (Notion page id), notion_tags
   text[], search tsvector (generated from title + body_md, GIN indexed).

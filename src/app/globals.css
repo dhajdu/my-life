@@ -10,6 +10,7 @@
   --color-muted: #6B7280;
   --color-border: #D4D9E0;
   --font-sans: var(--font-inter), 'Inter', sans-serif;
+  --font-hand: var(--font-caveat), 'Caveat', cursive;
 }
 
 * {
@@ -123,3 +124,9 @@ body {
 .guide .guide-figure { margin: 8px 0 24px; }
 .guide .guide-figure img { width: 100%; height: auto; border-radius: 10px; }
 .guide .guide-figure figcaption { font-size: 13px; line-height: 1.5; color: #6B7280; margin-top: 10px; }
+
+/* Blog: inside a scroll-story step or an annotated section, wide blocks stay in the text column. */
+.no-breakout .not-prose {
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+}

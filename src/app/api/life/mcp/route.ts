@@ -37,7 +37,7 @@ async function handle(msg: Rpc): Promise<object | null> {
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: 'my-life', version: '1.0.0' },
         instructions:
-          `${ownerPossessive()} /life: the journal, One Thing, to-dos, trips and goals, plus daily weight. Dates are local time in ${lifeTimeZone()}` +
+          `${ownerPossessive()} /life: the journal, One Thing, to-dos, trips and goals, daily weight, and the food log (what was eaten, calories and macros; log food by name). Dates are local time in ${lifeTimeZone()}` +
           `${homeCity() || homeAirport() ? `; home is ${[homeCity(), homeAirport() && `(${homeAirport()})`].filter(Boolean).join(' ')}` : ''}. Ask before writing if a request is ambiguous.`,
       });
     }

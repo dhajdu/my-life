@@ -16,11 +16,12 @@ const STARTERS = [
   'Do I sleep worse in months I travel more?',
 ];
 
-export default function AskChat() {
+export default function AskChat({ initial }: { initial?: string }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
+  const askedInitial = useRef(false);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
@@ -60,6 +61,14 @@ export default function AskChat() {
       setBusy(false);
     }
   }
+
+  // A question carried in from the sidebar's search is asked once, on arrival.
+  useEffect(() => {
+    if (!initial || askedInitial.current) return;
+    askedInitial.current = true;
+    ask(initial);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initial]);
 
   return (
     <div className="flex flex-col gap-4">

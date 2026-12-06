@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // The iPhone app has its own lint and typecheck (mobile/package.json).
+    "mobile/**",
+    "scripts/publish-life/overlay/mobile/**",
   ]),
 ]);
 

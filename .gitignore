@@ -48,3 +48,6 @@ next-env.d.ts
 # local media and scratch
 /social/
 /temp/
+
+# Supabase CLI cache
+supabase/.temp/

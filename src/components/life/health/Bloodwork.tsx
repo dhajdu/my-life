@@ -3,24 +3,7 @@ import type { Labs } from '@/lib/life/labs';
 import { rangeLabel, type LabRow } from '@/lib/life/labs';
 import { formatDate, trendTone } from '@/lib/life/metrics';
 import { LineChart } from '@/components/life/charts';
-
-// Lab values keep the lab's precision (6.63, not 6.6).
-const fmt = (v: number) => v.toLocaleString('en-US', { maximumFractionDigits: 3 });
-
-const CATEGORY: Record<string, string> = {
-  hematology: 'Hematology',
-  hba1c: 'HbA1c',
-  biochemistry: 'Biochemistry',
-  lipids: 'Lipids',
-  liver: 'Liver',
-  inflammation: 'Inflammation',
-  iron: 'Iron',
-  immunology: 'Immunology',
-  hormones: 'Hormones',
-  vitamins: 'Vitamins',
-  urine: 'Urine',
-};
-const FLAG: Record<LabRow['flag'], string> = { normal: '', low: 'Low', high: 'High', abnormal: 'Abnormal' };
+import { LAB_CATEGORY as CATEGORY, LAB_FLAG as FLAG, labFmt as fmt, retestLabel } from '@/lib/life/shared/labs';
 
 // The whole report as a table, grouped by section, flagged rows marked.
 function FullPanel({ rows }: { rows: LabRow[] }) {
@@ -69,13 +52,7 @@ export function Bloodwork({ labs, goals, today }: { labs: Labs; goals: Goal[]; t
   if (!labs.panelDate) return <p className="text-sm text-muted">No lab results yet.</p>;
   const out = labs.readings.filter((r) => r.band === 'out').length;
   const short = (d: string) => formatDate(d, { month: 'short', day: 'numeric' });
-  const due = labs.retest
-    ? labs.retest.to < today
-      ? 'Retest overdue'
-      : labs.retest.from <= today
-        ? `Retest window open until ${short(labs.retest.to)}`
-        : `Retest ${short(labs.retest.from)} to ${short(labs.retest.to)}`
-    : null;
+  const due = retestLabel(labs.retest, today, short);
 
   return (
     <div>

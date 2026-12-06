@@ -11,6 +11,8 @@ import { getLongGoals } from '@/lib/life/focus';
 import { ZONE_WORD, dayScore, getHealth, WEIGHT, zone } from '@/lib/life/health';
 import { isDateKey, nextDay, prevDay } from '@/lib/life/journal';
 import { addDays, aggregate, formatDate, localToday, toMonthly, type Aggregation, type DailyPoint } from '@/lib/life/metrics';
+import { earnBack, getDay, getSeries } from '@/lib/life/nutrition';
+import { NutritionCard } from '@/components/life/nutrition/NutritionCard';
 
 export const metadata: Metadata = { title: 'Fitness', robots: { index: false, follow: false } };
 
@@ -44,12 +46,17 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
   const day = typeof sp.day === 'string' && isDateKey(sp.day) && sp.day < today ? sp.day : today;
   const href = (d: string) => `/life/health?range=${range}${d === today ? '' : `&day=${d}`}`;
 
-  const [health, dayHealth, goals, sourceRes] = await Promise.all([
+  const [health, dayHealth, goals, sourceRes, food, foodSeries] = await Promise.all([
     getHealth(supabase, today, days),
     day === today ? null : getHealth(supabase, today, 30, day),
     getLongGoals(supabase),
     supabase.from('sources').select('name, last_run_at, last_status').eq('slug', 'whoop').maybeSingle(),
+    getDay(supabase, today),
+    getSeries(supabase, addDays(today, -6), today),
   ]);
+  const food7 = foodSeries.kcal.filter((p) => p.value > 0);
+  const foodAvg7 = food7.length ? food7.reduce((a, p) => a + p.value, 0) / food7.length : null;
+  const foodEarned = food.target?.earn_back_exercise ? earnBack(foodSeries.workout, today) : null;
   const weightTarget = goals.find((g) => g.metric?.slug === WEIGHT && g.target_value !== null && g.status === 'open')?.target_value;
   const target = weightTarget === undefined || weightTarget === null ? null : Number(weightTarget);
   const s = health.stats;
@@ -108,6 +115,8 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
             <Stat stat={h.weight} target={target} label="Weight" />
           </div>
         </section>
+
+        <NutritionCard totals={food.totals} target={food.target} earned={foodEarned} avg7={foodAvg7} logged7={food7.length} />
 
         <div className="grid md:grid-cols-2 gap-4">
           <Card title="Recovery by day">

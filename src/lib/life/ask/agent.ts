@@ -24,7 +24,6 @@ const MAX_RESULT_CHARS = 40000;
 const ROW_CAP = 200;
 const MAX_SOURCES = 12;
 
-const AREA_SLUGS = ['body', 'mind', 'people', 'money', 'work', 'places', 'time', 'direction', 'admin', 'legacy'];
 const SOURCE_TABLES = ['trips', 'reviews', 'entries', 'records', 'metrics', 'measurements', 'goals', 'places', 'people'] as const;
 type SourceTable = (typeof SOURCE_TABLES)[number];
 
@@ -183,10 +182,12 @@ function hrefFor(table: SourceTable, id: string, label: string, key: string): st
       return `/life/travel/${id}`;
     case 'reviews':
       return /^\d{4}-\d{2}$/.test(key) ? `/life/review/${key}` : null;
+    case 'goals':
+      return '/life/goals';
+    // Areas have no page of their own: a body number opens Health, places Travel.
     case 'metrics':
     case 'measurements':
-    case 'goals':
-      return AREA_SLUGS.includes(key) ? `/life/area/${key}` : table === 'goals' ? q : null;
+      return key === 'body' ? '/life/health' : key === 'places' ? '/life/travel' : null;
     default:
       return q;
   }

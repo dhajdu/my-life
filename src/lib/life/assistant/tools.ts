@@ -2,6 +2,7 @@ import 'server-only';
 import { lifeAdmin } from '@/lib/life/supabase-admin';
 import { addDays, localToday, weekStart } from '@/lib/life/metrics';
 import { lifeTimeZone } from '@/lib/life/profile';
+import { fold } from '@/lib/life/food-search';
 
 // Tools for the personal assistant (any MCP client). Every query runs through
 // life_assistant_run as the life_assistant role, so Postgres limits it to the
@@ -60,6 +61,29 @@ async function logMeasurement(owner: string, slug: string, day: string, value: n
   if (!rows.length) throw new Error('Metric not found');
   return rows[0];
 }
+
+
+const MEALS = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
+type FoodRow = { id: string; name: string; brand: string | null; serving_qty: number; serving_unit: string; kcal: number; protein_g: number | null; carbs_g: number | null; fat_g: number | null; use_count: number };
+
+// The library food a spoken name means: an exact name first (accents
+// ignored), then one whose name holds every word, most used first.
+function matchFood(foods: FoodRow[], name: string): FoodRow | null {
+  const want = fold(name);
+  const exact = foods.find((f) => fold(f.name) === want);
+  if (exact) return exact;
+  const words = want.split(/\s+/).filter(Boolean);
+  const hits = foods.filter((f) => {
+    const hay = fold(`${f.name} ${f.brand ?? ''}`);
+    return words.every((w) => hay.includes(w));
+  });
+  return hits.sort((a, b) => b.use_count - a.use_count)[0] ?? null;
+}
+
+const r1 = (n: number) => Math.round(n * 10) / 10;
+
+const NUTRITION_DAYS = `select eaten_on, round(sum(kcal)) as kcal, round(sum(protein_g)) as protein_g, round(sum(carbs_g)) as carbs_g, round(sum(fat_g)) as fat_g, count(*) as items
+  from food_log where eaten_on between ($1->>'from')::date and ($1->>'to')::date group by eaten_on order by eaten_on`;
 
 export const TOOLS: Tool[] = [
   {
@@ -241,6 +265,128 @@ export const TOOLS: Tool[] = [
     write: true,
     async run(args, owner) {
       return logMeasurement(owner, METRIC.weight, date(args.date, localToday()), num(args.kg, 'Weight (kg)', 30, 250));
+    },
+  },
+  {
+    name: 'get_nutrition',
+    description: "What the owner ate: daily calories and protein/carbs/fat (grams) over a date range, with the daily target in effect, and for a single day every logged item by meal. Defaults to today.",
+    inputSchema: schema({ from: dateProp('Start'), to: dateProp('End (defaults to the start)') }),
+    async run(args, owner) {
+      const from = date(args.from, localToday());
+      const to = date(args.to, from);
+      if (to < from) throw new Error('to is before from');
+      const [days, target, items] = await Promise.all([
+        q(owner, NUTRITION_DAYS, { from, to }),
+        q(owner, `select starts_on, kcal, protein_g, carbs_g, fat_g from nutrition_targets where starts_on <= ($1->>'to')::date order by starts_on desc limit 1`, { to }),
+        from === to
+          ? q(owner, `select meal, name, servings, round(kcal) as kcal, round(protein_g) as protein_g, round(carbs_g) as carbs_g, round(fat_g) as fat_g from food_log where eaten_on = ($1->>'d')::date order by array_position(array['breakfast','lunch','dinner','snack'], meal), created_at`, { d: from })
+          : Promise.resolve(null),
+      ]);
+      const n = days.length;
+      const avg = (k: string) => (n ? Math.round(days.reduce((s, d) => s + Number(d[k] ?? 0), 0) / n) : null);
+      return {
+        from,
+        to,
+        days_logged: n,
+        averages_per_logged_day: n ? { kcal: avg('kcal'), protein_g: avg('protein_g'), carbs_g: avg('carbs_g'), fat_g: avg('fat_g') } : null,
+        target: target[0] ?? null,
+        days,
+        ...(items ? { items } : {}),
+      };
+    },
+  },
+  {
+    name: 'log_food',
+    description:
+      "Logs food the owner ate. Give each food by name with servings; it is matched to the owner's food library (e.g. 'Oatmeal', 'Chicken salad', 'Egg, fried'). For a food not in the library, also give kcal, protein_g, carbs_g and fat_g for ONE serving and a portion (e.g. '1 bowl'); it is added to the library. If any food is unmatched and has no kcal, nothing is logged and the unmatched names come back so you can ask or estimate. Returns what was logged and the day's totals.",
+    inputSchema: schema(
+      {
+        meal: { type: 'string', enum: [...MEALS] },
+        date: dateProp('The day eaten'),
+        items: {
+          type: 'array',
+          minItems: 1,
+          maxItems: 12,
+          items: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['food'],
+            properties: {
+              food: { type: 'string', description: 'Food name' },
+              servings: { type: 'number', minimum: 0.25, maximum: 20, description: 'Servings of the library food, or of the portion given. Default 1.' },
+              portion: { type: 'string', description: 'New foods only: what one serving is, e.g. "1 bowl"' },
+              kcal: { type: 'number', minimum: 0, maximum: 5000, description: 'New foods only: per serving' },
+              protein_g: { type: 'number', minimum: 0, maximum: 500 },
+              carbs_g: { type: 'number', minimum: 0, maximum: 500 },
+              fat_g: { type: 'number', minimum: 0, maximum: 500 },
+            },
+          },
+        },
+      },
+      ['meal', 'items']
+    ),
+    write: true,
+    async run(args, owner) {
+      const meal = String(args.meal ?? '');
+      if (!(MEALS as readonly string[]).includes(meal)) throw new Error('meal is breakfast, lunch, dinner or snack');
+      const day = date(args.date, localToday());
+      const items = Array.isArray(args.items) ? (args.items as Args[]).slice(0, 12) : [];
+      if (!items.length) throw new Error('Give at least one food');
+      const foods = (await q(owner, `select id, name, brand, serving_qty, serving_unit, kcal, protein_g, carbs_g, fat_g, use_count from foods`)) as unknown as FoodRow[];
+
+      const plan = items.map((it) => {
+        const name = String(it.food ?? '').trim().slice(0, 200);
+        if (!name) throw new Error('Every item needs a food name');
+        const servings = it.servings === undefined ? 1 : num(it.servings, 'servings', 0.25, 20);
+        return { name, servings, it, match: matchFood(foods, name) };
+      });
+      const missing = plan.filter((p) => !p.match && p.it.kcal === undefined).map((p) => p.name);
+      if (missing.length) {
+        return { logged: [], unmatched: missing, message: `Not in the library: ${missing.join(', ')}. Give kcal, protein_g, carbs_g and fat_g per serving (and a portion) to add them, or use a library name.` };
+      }
+
+      const rows = [];
+      for (const p of plan) {
+        let f = p.match;
+        if (!f) {
+          const per = {
+            kcal: num(p.it.kcal, 'kcal', 0, 5000),
+            protein_g: p.it.protein_g === undefined ? 0 : num(p.it.protein_g, 'protein_g', 0, 500),
+            carbs_g: p.it.carbs_g === undefined ? 0 : num(p.it.carbs_g, 'carbs_g', 0, 500),
+            fat_g: p.it.fat_g === undefined ? 0 : num(p.it.fat_g, 'fat_g', 0, 500),
+          };
+          const unit = String(p.it.portion ?? '').trim().slice(0, 40) || 'serving';
+          const created = await q(
+            owner,
+            `insert into foods (name, serving_qty, serving_unit, kcal, protein_g, carbs_g, fat_g, source)
+             values ($1->>'name', 1, $1->>'unit', ($1->>'kcal')::numeric, ($1->>'protein_g')::numeric, ($1->>'carbs_g')::numeric, ($1->>'fat_g')::numeric, 'manual')
+             returning id, name, brand, serving_qty, serving_unit, kcal, protein_g, carbs_g, fat_g, use_count`,
+            { name: p.name, unit, ...per }
+          );
+          f = created[0] as unknown as FoodRow;
+          foods.push(f);
+        }
+        const k = p.servings;
+        rows.push({
+          food_id: f.id,
+          name: f.name,
+          servings: k,
+          kcal: r1(Number(f.kcal) * k),
+          protein_g: r1(Number(f.protein_g ?? 0) * k),
+          carbs_g: r1(Number(f.carbs_g ?? 0) * k),
+          fat_g: r1(Number(f.fat_g ?? 0) * k),
+        });
+      }
+      const logged = await q(
+        owner,
+        `insert into food_log (eaten_on, meal, food_id, name, servings, kcal, protein_g, carbs_g, fat_g, created_via)
+         select ($1->>'date')::date, $1->>'meal', r.food_id, r.name, r.servings, r.kcal, r.protein_g, r.carbs_g, r.fat_g, 'assistant'
+         from jsonb_to_recordset($1->'rows') as r(food_id uuid, name text, servings numeric, kcal numeric, protein_g numeric, carbs_g numeric, fat_g numeric)
+         returning name, servings, kcal, protein_g, carbs_g, fat_g`,
+        { date: day, meal, rows }
+      );
+      const totals = await q(owner, NUTRITION_DAYS, { from: day, to: day });
+      return { date: day, meal, logged, day_totals: totals[0] ?? null };
     },
   },
 ];

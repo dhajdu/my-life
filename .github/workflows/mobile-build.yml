@@ -1,0 +1,97 @@
+# The My Life phone app (mobile/): every build runs in Expo's cloud (EAS), never on a
+# Mac. Start it by hand: Actions > "iPhone app: build" > Run workflow, pick the
+# platform (ios or android) and a profile from mobile/eas.json:
+#
+#   preview            iPhone: an internal build for registered iPhones (ad hoc)
+#                      Android: an APK anyone with the link can install
+#   preview-simulator  the same app built for the iOS Simulator (iPhone only)
+#   development        a development client (internal)
+#   production         the App Store / TestFlight build; tick "submit" to send
+#                      it to TestFlight when it finishes. Android: the Google
+#                      Play bundle (.aab); tick "submit" to send it to Play's
+#                      internal testing track
+#
+# iPhone first: Android builds wait until the iPhone app is tested
+# (docs/plans/my-life-app.html).
+#
+# The job starts the build and returns (--no-wait); follow it on expo.dev.
+# Needs the EXPO_TOKEN repo secret (a robot token of your Expo
+# organisation) and the Expo project id in mobile/app.config.ts. See
+# mobile/README.md, "One-time setup".
+name: "iPhone app: build"
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: "Phone"
+        type: choice
+        options: [ios, android]
+        default: ios
+      profile:
+        description: "Build profile (mobile/eas.json)"
+        type: choice
+        options: [preview, preview-simulator, development, production]
+        default: preview
+      submit:
+        description: "Production only: send the build to TestFlight (iPhone) or Google Play internal testing (Android) when it finishes"
+        type: boolean
+        default: false
+
+concurrency:
+  group: mobile-build-${{ inputs.platform }}-${{ inputs.profile }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: eas build (${{ inputs.platform }}, ${{ inputs.profile }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - name: Check for EXPO_TOKEN
+        working-directory: .
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::The EXPO_TOKEN repo secret is not set. See mobile/README.md, One-time setup, step 2."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - name: Check the Expo project id
+        run: |
+          if ! npx expo config --json | node -e 'const c=JSON.parse(require("fs").readFileSync(0,"utf8"));process.exit(c.extra&&c.extra.eas&&c.extra.eas.projectId?0:1)'; then
+            echo "::error::EAS_PROJECT_ID in mobile/app.config.ts is empty. See mobile/README.md, One-time setup, step 1."
+            exit 1
+          fi
+      - name: Typecheck
+        run: npm run typecheck
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - name: Start the build on EAS
+        env:
+          PLATFORM: ${{ inputs.platform }}
+          PROFILE: ${{ inputs.profile }}
+          SUBMIT: ${{ inputs.submit }}
+        run: |
+          if [ "$PLATFORM" = "android" ] && [ "$PROFILE" = "preview-simulator" ]; then
+            echo "::error::preview-simulator is the iOS Simulator build. Pick preview for an Android APK."
+            exit 1
+          fi
+          extra=""
+          if [ "$PROFILE" = "production" ] && [ "$SUBMIT" = "true" ]; then extra="--auto-submit"; fi
+          eas build --platform "$PLATFORM" --profile "$PROFILE" --non-interactive --no-wait $extra

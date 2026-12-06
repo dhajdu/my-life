@@ -1,0 +1,84 @@
+# The My Life phone app (mobile/, iPhone; Android later): a JavaScript-only fix, sent to installed apps as an
+# EAS Update with no new build and no App Store review. Start it by hand:
+# Actions > "iPhone app: update" > Run workflow, pick the channel
+# (mobile/eas.json: preview builds listen to "preview", TestFlight and App
+# Store builds to "production") and say what changed.
+#
+# An update reaches only builds of the same app version (runtimeVersion in
+# mobile/app.config.ts). A change that adds or upgrades a native library needs
+# a new build ("iPhone app: build"), not an update.
+#
+# Needs the EXPO_TOKEN repo secret and the Expo project id in
+# mobile/app.config.ts. See mobile/README.md, "One-time setup".
+name: "iPhone app: update"
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: "Phones to send it to"
+        type: choice
+        options: [all, ios, android]
+        default: all
+      channel:
+        description: "Channel to publish to"
+        type: choice
+        options: [preview, production]
+        default: preview
+      message:
+        description: "What changed, in a few words"
+        type: string
+        required: true
+
+concurrency:
+  group: mobile-update-${{ inputs.channel }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    name: eas update (${{ inputs.channel }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - name: Check for EXPO_TOKEN
+        working-directory: .
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::The EXPO_TOKEN repo secret is not set. See mobile/README.md, One-time setup, step 2."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - name: Check the Expo project id
+        run: |
+          if ! npx expo config --json | node -e 'const c=JSON.parse(require("fs").readFileSync(0,"utf8"));process.exit(c.extra&&c.extra.eas&&c.extra.eas.projectId?0:1)'; then
+            echo "::error::EAS_PROJECT_ID in mobile/app.config.ts is empty. See mobile/README.md, One-time setup, step 1."
+            exit 1
+          fi
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Use the app's public settings (mobile/eas.json, build.base.env)
+        run: node -e 'const e=require("./eas.json").build.base.env;for(const k in e)console.log(k+"="+e[k])' >> "$GITHUB_ENV"
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - name: Publish the update
+        env:
+          PLATFORM: ${{ inputs.platform }}
+          CHANNEL: ${{ inputs.channel }}
+          MESSAGE: ${{ inputs.message }}
+        run: eas update --channel "$CHANNEL" --platform "$PLATFORM" --message "$MESSAGE" --non-interactive

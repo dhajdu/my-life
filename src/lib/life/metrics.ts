@@ -9,9 +9,10 @@ export type Db = SupabaseClient<any, any, any>;
 
 import { formatDate, formatNumber, formatValue, trendTone, type Direction } from './format';
 import { lifeTimeZone } from './profile';
+import { aggregate, toMonthly, type Aggregation, type DailyPoint, type MonthPoint } from './shared/metrics-math';
 export { formatDate, formatNumber, formatValue, trendTone, type Direction };
-
-export type Aggregation = 'avg' | 'sum' | 'last';
+// Moved to ./shared/metrics-math so the iPhone app aggregates the same way.
+export { aggregate, toMonthly, type Aggregation, type DailyPoint, type MonthPoint };
 
 export type MetricDef = {
   id: string;
@@ -23,9 +24,6 @@ export type MetricDef = {
   area_id: string;
   source_id: string | null;
 };
-
-export type DailyPoint = { date: string; value: number };
-export type MonthPoint = { period: string; value: number; days: number };
 
 export type MetricSummary = {
   metric: MetricDef;
@@ -149,28 +147,6 @@ export async function getDailySeries(
   return out;
 }
 
-// ===== Aggregation =====
-
-export function aggregate(values: number[], agg: Aggregation): number | null {
-  if (values.length === 0) return null;
-  if (agg === 'last') return values[values.length - 1];
-  const sum = values.reduce((s, v) => s + v, 0);
-  return agg === 'sum' ? sum : sum / values.length;
-}
-
-// Groups date-ordered daily points into months using the metric's aggregation.
-export function toMonthly(points: DailyPoint[], agg: Aggregation): MonthPoint[] {
-  const byMonth = new Map<string, number[]>();
-  for (const p of points) {
-    const k = p.date.slice(0, 7);
-    if (!byMonth.has(k)) byMonth.set(k, []);
-    byMonth.get(k)!.push(p.value);
-  }
-  return [...byMonth.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([period, vals]) => ({ period, value: aggregate(vals, agg)!, days: vals.length }));
-}
-
 export async function getMonthlySeries(db: Db, metric: MetricDef, from: string | null, to: string | null) {
   const daily = await getDailySeries(db, [metric.id], from, to);
   return toMonthly(daily.get(metric.id) ?? [], metric.aggregation);
@@ -274,13 +250,6 @@ export function nightsInRange(trip: { start_on: string; end_on: string | null },
 }
 
 // ===== Formatting: see format.ts (client-safe), re-exported above =====
-
-// Which phase brings each area its first source (docs/architecture/life.md).
-export const AREA_PHASE: Record<string, number> = {
-  body: 1, mind: 1, places: 1, direction: 1,
-  people: 2, money: 2, work: 2, admin: 2,
-  time: 3, legacy: 3,
-};
 
 export type AreaRow = { id: string; slug: string; name: string; sort_order: number; description: string | null };
 

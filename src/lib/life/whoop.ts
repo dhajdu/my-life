@@ -134,7 +134,7 @@ async function accessToken(ownerId: string) {
   return t.access_token;
 }
 
-type Cycle = { id: number; score?: { strain?: number | null } | null };
+type Cycle = { id: number; score?: { strain?: number | null; kilojoule?: number | null } | null };
 type Recovery = {
   cycle_id: number;
   score_state?: string;
@@ -199,6 +199,8 @@ export function whoopDays(cycles: Cycle[], recoveries: Recovery[], sleeps: Sleep
       set('whoop_sleep_performance', sleep.score?.sleep_performance_percentage);
     }
     set('whoop_strain', cycle.score?.strain);
+    const kj = cycle.score?.kilojoule;
+    set('whoop_kcal', typeof kj === 'number' ? kj / 4.184 : null);
     if (Object.keys(values).length) days.set(day, values);
   }
   return days;

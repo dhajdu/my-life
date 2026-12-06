@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { requireOwner } from '@/lib/life/auth';
 import { PageHeader } from '@/components/life/ui';
+import { GoalsTabs } from '@/components/life/goals/GoalsTabs';
 import { FocusLadder } from '@/components/life/focus/FocusLadder';
 import { VisionSection } from '@/components/life/focus/VisionSection';
 import { NextTripPass } from '@/components/life/travel/NextTripPass';
@@ -40,6 +41,7 @@ export default async function TodayPage() {
   return (
     <div className="max-w-5xl">
       <PageHeader eyebrow={longDate} title="The One Thing" subtitle={day ? `Day ${day} of the routine` : undefined} />
+      <GoalsTabs active="ladder" />
 
       <div className="space-y-5">
         <FocusLadder focus={focus} goals={goals} today={today} week={week} weeks={weeks} />

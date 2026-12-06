@@ -1,9 +1,2 @@
-export const CATEGORIES = ['bank', 'card', 'government', 'travel', 'work', 'dev', 'social', 'shopping', 'utility', 'other'] as const;
-export const STATUSES = ['active', 'rotate', 'close', 'closed'] as const;
-
-export const STATUS_LABEL: Record<(typeof STATUSES)[number], string> = {
-  active: 'Active',
-  rotate: 'Change password',
-  close: 'To close',
-  closed: 'Closed',
-};
+// Shared with the iPhone app: src/lib/life/shared/settings.ts.
+export { LOGIN_CATEGORIES as CATEGORIES, LOGIN_STATUSES as STATUSES, LOGIN_STATUS_LABEL as STATUS_LABEL } from '@/lib/life/shared/settings';
