@@ -70,7 +70,7 @@ export default function WorkoutScreen() {
           {groups.length ? (
             <Card title="Exercises" style={{ marginTop: 12 }}>
               {groups.map((g) => (
-                <View key={g.key} style={{ paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: "#eef1f6" }}>
+                <View key={g.key} style={{ paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: C.raised }}>
                   <View style={{ flexDirection: "row", gap: 8, alignItems: "baseline" }}>
                     {g.block ? <Text style={{ color: C.muted, fontSize: 13, fontWeight: "700", flexShrink: 0 }}>{g.block}</Text> : null}
                     <Text style={{ color: C.navy, fontSize: 15, fontWeight: "700", flex: 1 }}>{g.name}</Text>
@@ -79,7 +79,7 @@ export default function WorkoutScreen() {
                   {g.sets.length ? (
                     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 6 }}>
                       {g.sets.map((st) => (
-                        <View key={st.id} style={{ backgroundColor: "#e8f0fd", borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 }}>
+                        <View key={st.id} style={{ backgroundColor: C.blueSoft, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 }}>
                           <Text style={{ color: C.navy, fontSize: 13, fontWeight: "600" }}>{setText(st)}{st.rpe ? ` · RPE ${st.rpe}` : ""}</Text>
                         </View>
                       ))}

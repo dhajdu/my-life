@@ -9,6 +9,7 @@ import { last, series, SLUG, type Point } from "@/lib/metrics";
 import { getDay, type Day } from "@/lib/nutrition";
 import { EditField } from "@/Editor";
 import { Todos } from "@/Todos";
+import { CountUp, glow, N, Ring } from "@/neon";
 import { Bar, C, Card, Err, fmt, Loading, Muted, s, Screen, Stat } from "@/ui";
 
 const DOW = ["M", "T", "W", "T", "F", "S", "S"];
@@ -27,6 +28,8 @@ export default function Today() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [todosKey, setTodosKey] = useState(0);
+  const [counts, setCounts] = useState<[number, number]>([0, 0]);
+  const onCounts = useCallback((d: number, t: number) => setCounts([d, t]), []);
 
   const loadWeek = useCallback(() => getWeek(weekStart(date)).then(setWeek).catch(() => undefined), [date]);
   const load = useCallback(async () => {
@@ -53,16 +56,28 @@ export default function Today() {
     loadWeek();
   };
 
-  const left = food?.target?.kcal ? food.target.kcal - food.totals.kcal : null;
+  const left = food?.budget.kcal ? food.budget.kcal - food.totals.kcal : null;
 
   return (
     <Screen title="Today" sub={longDate(date)} refreshing={loading} onRefresh={() => { load(); setTodosKey((k) => k + 1); }}>
       {error ? <Err msg={error} /> : null}
       {loading && !food ? <Loading /> : null}
 
+      <Hud
+        todos={counts}
+        kcal={food?.totals.kcal ?? 0}
+        target={food?.budget.kcal ?? null}
+        recovery={last(m[SLUG.recovery])?.value ?? null}
+      />
+
       {week ? <WeekCard week={week} date={date} /> : null}
 
-      <Card title="The One Thing">
+      <Card title="The One Thing" style={{ borderColor: "rgba(255,79,163,0.45)", ...glow(N.magenta, 18, 0.35) }} right={
+        <Pressable onPress={() => router.push({ pathname: "/focus", params: { text: fields.one_thing || fields.one_thing_health } })} style={{ flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: N.magenta, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 12, ...glow(N.magenta, 10, 0.7) }}>
+          <Ionicons name="radio-button-on" size={14} color={N.onAccent} />
+          <Text style={{ color: N.onAccent, fontWeight: "800" }}>Focus</Text>
+        </Pressable>
+      }>
         <Label>BUSINESS</Label>
         <EditField label="Business One Thing" value={fields.one_thing} placeholder="The one thing for work today" maxLength={300} onSave={(v) => save({ one_thing: v })} />
         <Label>HEALTH</Label>
@@ -70,7 +85,7 @@ export default function Today() {
       </Card>
 
       <Card title="To do">
-        <Todos key={todosKey} date={date} onChange={loadWeek} />
+        <Todos key={todosKey} date={date} onChange={loadWeek} onCounts={onCounts} />
       </Card>
 
       <Card title="Gratitude">
@@ -96,7 +111,7 @@ export default function Today() {
         </View>
         <Pressable onPress={() => router.navigate("/food")} style={{ flexDirection: "row", alignItems: "center", gap: 10, marginTop: 8 }}>
           <Text style={{ color: C.text, width: 120 }}>{left !== null ? `${fmt(left)} kcal left` : `${fmt(food?.totals.kcal)} kcal eaten`}</Text>
-          <Bar value={food?.totals.kcal ?? 0} max={food?.target?.kcal ?? null} />
+          <Bar value={food?.totals.kcal ?? 0} max={food?.budget.kcal ?? null} />
         </Pressable>
       </Card>
     </Screen>
@@ -140,8 +155,8 @@ function WeekCard({ week, date }: { week: Week; date: string }) {
           return (
             <View key={d.date} style={{ flex: 1, alignItems: "center", opacity: future ? 0.4 : 1 }}>
               <Text style={{ color: C.muted, fontSize: 11, fontWeight: "700" }}>{DOW[i]}</Text>
-              <View style={{ width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center", marginTop: 3, backgroundColor: isToday ? C.blue : "transparent" }}>
-                <Text style={{ color: isToday ? "#fff" : C.navy, fontWeight: "700" }}>{Number(d.date.slice(8))}</Text>
+              <View style={{ width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center", marginTop: 3, backgroundColor: isToday ? N.mint : "transparent", ...(isToday ? glow(N.mint, 10, 0.8) : null) }}>
+                <Text style={{ color: isToday ? N.onAccent : C.navy, fontWeight: "700" }}>{Number(d.date.slice(8))}</Text>
               </View>
               <View style={{ flexDirection: "row", gap: 3, marginTop: 4, height: 6 }}>
                 <View style={[styles2.dot, { backgroundColor: d.journal ? C.mintInk : C.line }]} />
@@ -169,3 +184,38 @@ const Legend = ({ color, label }: { color: string; label: string }) => (
     <Text style={{ color: C.muted, fontSize: 11 }}>{label}</Text>
   </View>
 );
+
+// Three rings, like Activity: to-dos ticked off today, food eaten against the
+// day's budget (the Food tab's: target plus Whoop workouts), and Whoop recovery. Each fills and counts up as Today opens.
+function Hud({ todos, kcal, target, recovery }: { todos: [number, number]; kcal: number; target: number | null; recovery: number | null }) {
+  const [done, total] = todos;
+  const rows = [
+    { color: N.magenta, label: "To-dos", value: total ? done / total : 0, to: done, suffix: total ? ` / ${total}` : "" },
+    { color: N.mint, label: "Food", value: target ? kcal / target : 0, to: kcal, suffix: target ? ` / ${fmt(target)} kcal` : " kcal" },
+    { color: N.blue, label: "Recovery", value: (recovery ?? 0) / 100, to: recovery ?? 0, suffix: "%" },
+  ];
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 18, marginBottom: 14, padding: 16, borderRadius: 24, backgroundColor: N.glass, borderWidth: 1, borderColor: N.line }}>
+      <View style={{ width: 132, height: 132, alignItems: "center", justifyContent: "center" }}>
+        {rows.map((r, i) => (
+          <View key={r.label} style={{ position: "absolute" }}>
+            <Ring value={r.value} size={132 - i * 34} width={13} color={r.color} delay={i * 180} />
+          </View>
+        ))}
+      </View>
+      <View style={{ flex: 1, gap: 10 }}>
+        {rows.map((r) => (
+          <View key={r.label}>
+            <Text style={{ color: r.color, fontSize: 12, fontWeight: "800", letterSpacing: 0.6 }}>{r.label.toUpperCase()}</Text>
+            <View style={{ flexDirection: "row", alignItems: "baseline" }}>
+              <CountUp to={r.to} style={{ color: C.navy, fontSize: 22, fontWeight: "800", fontVariant: ["tabular-nums"] }} />
+              <Text style={{ color: C.muted, fontSize: 13, fontWeight: "600" }}>{r.suffix}</Text>
+            </View>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+export { ScreenError as ErrorBoundary } from "@/ScreenError";

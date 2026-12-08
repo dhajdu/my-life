@@ -40,13 +40,16 @@ export type Login = {
   card_last4: string | null;
   card_expires: string | null;
   member_number: string | null;
+  account_number: string | null;
+  password_secret: string | null;
   checked_on: string | null;
   notes: string | null;
 };
 
 export type LoginForm = {
   name: string; entity: string; category: string; status: LoginStatus; login: string; url: string; vault_ref: string;
-  member_number: string; card_last4: string; card_expires: string; notes: string; has_2fa: boolean;
+  member_number: string; account_number: string; card_last4: string; card_expires: string; notes: string; has_2fa: boolean;
+  password: string; clear_password: boolean;
 };
 
 export const loginForm = (l?: Login): LoginForm => ({
@@ -58,6 +61,9 @@ export const loginForm = (l?: Login): LoginForm => ({
   url: l?.url ?? "",
   vault_ref: l?.vault_ref ?? "",
   member_number: l?.member_number ?? "",
+  account_number: l?.account_number ?? "",
+  password: "",
+  clear_password: false,
   card_last4: l?.card_last4 ?? "",
   card_expires: l?.card_expires?.slice(0, 7) ?? "",
   notes: l?.notes ?? "",
@@ -72,7 +78,9 @@ export const cardExpired = (l: Login, day: string) => !!l.card_expires && l.card
 
 // Something to do: a password to change, an account to close, a card past its
 // expiry, or a secret not yet in the password manager.
-export const needsWork = (l: Login, day: string) => l.status === "rotate" || l.status === "close" || cardExpired(l, day) || !l.vault_ref;
+// No password saved here or in the password manager.
+export const noPassword = (l: Login) => !l.password_secret && !l.vault_ref;
+export const needsWork = (l: Login, day: string) => l.status === "rotate" || l.status === "close" || cardExpired(l, day) || noPassword(l);
 
 export async function saveLogin(id: string | null, f: LoginForm): Promise<void> {
   const name = opt(f.name, 500);
@@ -96,10 +104,19 @@ export async function saveLogin(id: string | null, f: LoginForm): Promise<void> 
     card_last4: last4,
     card_expires: expires ? `${expires}-01` : null,
     member_number: opt(f.member_number, 500),
+    account_number: opt(f.account_number, 500),
     notes,
     checked_on: today(),
   };
-  check(id ? await supabase().from("logins").update(row).eq("id", id) : await supabase().from("logins").insert(row));
+  const saved = check(id ? await supabase().from("logins").update(row).eq("id", id).select("id").single() : await supabase().from("logins").insert(row).select("id").single()) as { id: string };
+  // The password goes to Vault (encrypted): blank keeps the saved one.
+  const password = f.password.slice(0, 500);
+  if (password || f.clear_password) check(await supabase().rpc("login_password_set", { p_login: saved.id, p_password: password }));
+}
+
+// The saved password, decrypted. The database checks the caller owns the account.
+export async function revealPassword(id: string): Promise<string | null> {
+  return (check(await supabase().rpc("login_password_reveal", { p_login: id })) as string | null) ?? null;
 }
 
 export async function deleteLogin(id: string): Promise<void> {

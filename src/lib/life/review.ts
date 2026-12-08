@@ -1,5 +1,5 @@
 import 'server-only';
-import Anthropic from '@anthropic-ai/sdk';
+import { claude, claudeConfigured } from '@/lib/life/claude';
 import { getOwnerId, lifeAdmin, startRun } from './supabase-admin';
 import { ownerFirstName } from './profile';
 import {
@@ -128,8 +128,8 @@ type MonthReviewDraft = {
 };
 
 async function draftMonthReview(period: string, material: string, example: string | null): Promise<MonthReviewDraft | null> {
-  if (!process.env.ANTHROPIC_API_KEY || !material.trim()) return null;
-  const client = new Anthropic();
+  if (!claudeConfigured() || !material.trim()) return null;
+  const client = await claude();
   const str = { type: 'string' };
   const response = await client.beta.messages.create({
     model: 'claude-sonnet-5-5',

@@ -57,7 +57,7 @@ function Body({ lines }: { lines: string[] }) {
     } else if (l.kind === "callout") {
       const good = l.tone === "Success";
       push(
-        <View style={{ backgroundColor: good ? "#dcfbef" : "#fbe6f0", borderRadius: 10, padding: 10, marginVertical: 4 }}>
+        <View style={{ backgroundColor: good ? C.mintSoft : C.magentaSoft, borderRadius: 10, padding: 10, marginVertical: 4 }}>
           <Text style={{ color: good ? C.mintInk : C.magenta, fontWeight: "800", fontSize: 13 }}>{l.tone}</Text>
           <Text style={{ color: C.text, fontSize: 15, lineHeight: 21 }}>{l.text}</Text>
         </View>

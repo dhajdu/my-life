@@ -5,7 +5,7 @@ import { C, Card, Err, Loading, Screen, Stat } from "@/ui";
 import { allTrips, fetchAll, loadHome } from "@/travel/data";
 import { EARTH_KM, isCurrent, isHome, km, localDateKey, nightsOf, todayKey } from "@/travel/format";
 import { Empty, TravelTabs, TripRow } from "@/travel/ui";
-import { TRAVEL_HEADER, useLoad } from "@/travel/views";
+import { TRAVEL_TAB, useLoad } from "@/travel/views";
 import type { Trip } from "@/travel/types";
 
 type LegPlace = { country: string | null; iata: string | null; kind: string; lat: number | null; lng: number | null };
@@ -110,11 +110,11 @@ function stampDate(key: string): string {
 }
 
 function weekColor(w: Week): string {
-  if (w.away === 0) return "#e6ebf3";
+  if (w.away === 0) return C.raised;
   if (w.business > w.away / 2) return C.navy;
   if (w.away > 4) return C.blue;
-  if (w.away > 2) return "#7fb0f2";
-  return "#c4dbfa";
+  if (w.away > 2) return "rgba(61,139,255,0.7)";
+  return "rgba(61,139,255,0.35)";
 }
 
 export default function TravelPastScreen() {
@@ -123,7 +123,7 @@ export default function TravelPastScreen() {
 
   return (
     <Screen title="Travel" sub="Where you have been" refreshing={refreshing} onRefresh={refresh}>
-      <Stack.Screen options={TRAVEL_HEADER} />
+      <Stack.Screen options={TRAVEL_TAB} />
       <TravelTabs active="past" hasCurrent={!!data?.hasCurrent} />
       {error ? <Err msg={error} /> : null}
       {!data ? (
@@ -199,7 +199,7 @@ export default function TravelPastScreen() {
               ))}
               <View style={s.legend}>
                 {[
-                  ["#c4dbfa", "A night or two"],
+                  ["rgba(61,139,255,0.35)", "A night or two"],
                   [C.blue, "Most of the week"],
                   [C.navy, "Mostly business or EO"],
                 ].map(([c, l]) => (
@@ -232,7 +232,7 @@ export default function TravelPastScreen() {
 const s = StyleSheet.create({
   stats: { flexDirection: "row" },
   laps: { color: C.navy, fontSize: 18 },
-  lapTrack: { height: 8, borderRadius: 4, backgroundColor: "#e6ebf3", overflow: "hidden", marginVertical: 8 },
+  lapTrack: { height: 8, borderRadius: 4, backgroundColor: C.raised, overflow: "hidden", marginVertical: 8 },
   lapFill: { height: "100%", backgroundColor: C.blue },
   sub: { color: C.muted, fontSize: 12 },
   stamps: { flexDirection: "row", flexWrap: "wrap", gap: 10, paddingVertical: 6 },

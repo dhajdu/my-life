@@ -21,14 +21,14 @@ export function GoalsTabs({ active }: { active: Key }) {
     else router.replace(t.href);
   };
   return (
-    <View style={{ flexDirection: "row", backgroundColor: "#e6ebf3", borderRadius: 999, padding: 3, marginBottom: 12 }}>
+    <View style={{ flexDirection: "row", backgroundColor: C.raised, borderRadius: 999, padding: 3, marginBottom: 12 }}>
       {TABS.map((t) => (
         <Pressable
           key={t.key}
           onPress={() => go(t)}
-          style={{ flex: 1, minHeight: 40, justifyContent: "center", paddingVertical: 8, borderRadius: 999, backgroundColor: t.key === active ? C.navy : "transparent", alignItems: "center" }}
+          style={{ flex: 1, minHeight: 40, justifyContent: "center", paddingVertical: 8, borderRadius: 999, backgroundColor: t.key === active ? C.mint : "transparent", alignItems: "center" }}
         >
-          <Text style={{ color: t.key === active ? "#fff" : C.navy, fontWeight: "700" }}>{t.label}</Text>
+          <Text style={{ color: t.key === active ? C.onAccent : C.navy, fontWeight: "700" }}>{t.label}</Text>
         </Pressable>
       ))}
     </View>

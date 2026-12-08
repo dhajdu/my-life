@@ -6,5 +6,7 @@ import { C } from "@/ui";
 export const unstable_settings = { initialRouteName: "index" };
 
 export default function TravelLayout() {
-  return <Stack screenOptions={{ headerTintColor: C.blue, headerTitleStyle: { color: C.navy }, contentStyle: { backgroundColor: C.bg } }} />;
+  return <Stack screenOptions={{ headerTintColor: C.mint, headerTitleStyle: { color: C.navy }, headerStyle: { backgroundColor: C.bg }, headerShadowVisible: false, contentStyle: { backgroundColor: C.bg } }} />;
 }
+
+export { ScreenError as ErrorBoundary } from "@/ScreenError";

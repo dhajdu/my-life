@@ -1,15 +1,17 @@
 import { EmptyState, PageHeader } from '@/components/life/ui';
 import { TravelTabs } from './TravelTabs';
+import { EntryDocuments } from './EntryDocuments';
 import { Itinerary } from './Itinerary';
 import { NextTripPass } from './NextTripPass';
 import { Postcard } from './Postcard';
 import { passPropsFor } from './pass';
 import { daysBetween } from './format';
+import type { Covered } from '@/lib/life/extract/entry-docs';
 import type { Leg, Trip } from './types';
 
 // Trips that have not started: the next one as a boarding pass, the rest as postcards.
 // Rendered by /life/travel when nothing is underway, and by /life/travel/upcoming always.
-export function UpcomingView({ trips, legs, today, hasCurrent }: { trips: Trip[]; legs: Leg[]; today: string; hasCurrent: boolean }) {
+export function UpcomingView({ trips, legs, entry, today, hasCurrent }: { trips: Trip[]; legs: Leg[]; entry: Covered[]; today: string; hasCurrent: boolean }) {
   const [next, ...later] = trips;
   const nextLegs = next ? legs.filter((l) => l.trip_id === next.id) : [];
 
@@ -23,6 +25,8 @@ export function UpcomingView({ trips, legs, today, hasCurrent }: { trips: Trip[]
       ) : (
         <div className="space-y-8">
           <NextTripPass {...passPropsFor(next, nextLegs, today)} />
+
+          <EntryDocuments entry={entry} today={today} />
 
           {nextLegs.length > 0 ? (
             <Itinerary legs={nextLegs} />

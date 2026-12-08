@@ -9,7 +9,7 @@ import { KIND_COLOR, useLogWorkout, WorkoutRow } from "@/WorkoutRow";
 import { Button, C, Card, Err, fmt, Loading, Muted, Row, s, Stat } from "@/ui";
 import { Page } from "@/business/ui";
 
-const zone = (r: number) => (r >= 67 ? { word: "Recovered", color: C.mintInk } : r >= 34 ? { word: "Adequate", color: "#b07a00" } : { word: "Run down", color: C.magenta });
+const zone = (r: number) => (r >= 67 ? { word: "Recovered", color: C.mintInk } : r >= 34 ? { word: "Adequate", color: C.yellow } : { word: "Run down", color: C.magenta });
 
 // Fitness: how ready I am (Whoop recovery, HRV, resting heart rate), how hard
 // I went (strain), and my training: coached sessions, tennis and

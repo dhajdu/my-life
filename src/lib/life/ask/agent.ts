@@ -1,5 +1,6 @@
 import 'server-only';
-import Anthropic from '@anthropic-ai/sdk';
+import type Anthropic from '@anthropic-ai/sdk';
+import { claude, claudeConfigured } from '@/lib/life/claude';
 import type { getOwnerContext } from '../auth';
 import { LIFE_SCHEMA } from './schema';
 import { lifeTimeZone, ownerFirstName } from '../profile';
@@ -218,11 +219,11 @@ function cleanSources(raw: unknown, seenIds: Set<string>): AskSource[] {
 // ---------- the loop ----------
 
 export function askConfigured() {
-  return !!process.env.ANTHROPIC_API_KEY;
+  return claudeConfigured();
 }
 
 export async function runAsk(opts: { supabase: LifeClient; question: string; history?: AskTurn[] }): Promise<AskResult> {
-  const client = new Anthropic({ maxRetries: 1, timeout: 90_000 });
+  const client = await claude({ maxRetries: 1, timeout: 90_000 });
   const today = new Date().toLocaleDateString('en-CA', { timeZone: lifeTimeZone() });
 
   const messages: MessageParam[] = [];

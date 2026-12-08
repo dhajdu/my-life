@@ -14,7 +14,7 @@ This README is a runbook written for an AI coding agent: Claude Code, Codex, Cur
 
 The agent does the work; you sign in to three services when it asks, answer six questions, and approve the costs. Plan on about 45 minutes.
 
-**What you need:** accounts on [GitHub](https://github.com), [Supabase](https://supabase.com) and [Vercel](https://vercel.com). The free plans of all three work to start. Optional: [Anthropic](https://console.anthropic.com) for Ask, the review draft and reading travel emails; a [Whoop](https://developer.whoop.com) developer app; a Google Cloud project for Google Photos.
+**What you need:** accounts on [GitHub](https://github.com), [Supabase](https://supabase.com) and [Vercel](https://vercel.com). The free plans of all three work to start. Optional: [Vercel AI Gateway](https://vercel.com/docs/ai-gateway) credit for Ask, the review draft, food photos and reading travel emails; a [Whoop](https://developer.whoop.com) developer app; a Google Cloud project for Google Photos.
 
 ---
 
@@ -113,7 +113,7 @@ psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -v owner_email="$LIFE_OWNER_EMAIL" -f
 psql "$SUPABASE_DB_URL" -tAc "select count(*) from pg_tables where schemaname='public'; select count(*) from pg_tables where schemaname='public' and not rowsecurity; select owner_email from public.life_settings"
 ```
 
-It prints 33 tables, 0 without row security, and the owner's email.
+It prints 51 tables, 0 without row security, and the owner's email.
 
 ### Step 4: run it locally
 
@@ -177,7 +177,7 @@ Report to the operator:
 
 - the live link, and that `/life/login` is where they sign in
 - that they should save the database password if they have not
-- what is off until they add keys (below): Ask, travel from email, Whoop, Apple Health, Google Photos
+- what is off until it is set up (below): Ask, food by photo, travel from email, Whoop, Apple Health, Google Photos
 - where the data lives (the Supabase and Vercel regions)
 - the guides in `docs/`
 
@@ -189,10 +189,10 @@ Add each one's settings to `.env.local` and to Vercel (production and preview), 
 
 | Feature | What to add |
 |---|---|
-| Ask, the monthly review draft, travel from email | `ANTHROPIC_API_KEY` from console.anthropic.com |
+| Claude: Ask, the monthly review draft, food by photo or description, travel from email | No key. Add credit under AI Gateway in the Vercel dashboard. The deployment signs in with its own Vercel token (Project > Settings > Security, OIDC, on by default). To try it locally: `vercel env pull .env.development.local`, which lasts about 12 hours |
 | Whoop (recovery, strain, sleep) | A Whoop developer app with redirect URL `<site url>/life/auth/whoop/callback`; `WHOOP_CLIENT_ID`, `WHOOP_CLIENT_SECRET`. Then **Connect Whoop** on the Sources page |
 | Apple Health | The Health Auto Export iPhone app: a REST API automation to `<site url>/api/life/ingest/health`, JSON, aggregated by day, header `Authorization: Bearer <LIFE_INGEST_SECRET>` |
-| Gmail (travel bookings) | The Apps Script in `apps-script/`; its README has the steps. Needs `ANTHROPIC_API_KEY`. Optionally its own secret, `LIFE_GMAIL_INGEST_SECRET` |
+| Gmail (travel bookings) | The Apps Script in `apps-script/`; its README has the steps. Needs Claude (above). It also picks up visas and arrival cards. Optionally its own secret, `LIFE_GMAIL_INGEST_SECRET` |
 | Google Photos (Memories) | A Google Cloud OAuth client (web) with the Photos Picker API on and redirect URL `<site url>/life/auth/google/callback`; `GOOGLE_PHOTOS_CLIENT_ID`, `GOOGLE_PHOTOS_CLIENT_SECRET`. Then import from the Memories page |
 | An MCP assistant | `LIFE_ASSISTANT_TOKEN` (32 characters or more); point the assistant at `<site url>/api/life/mcp` with that bearer token. It can read the journal, trips and goals and add to-dos and weight, nothing else |
 

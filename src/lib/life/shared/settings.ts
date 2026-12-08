@@ -14,9 +14,20 @@ export const LOGIN_STATUS_LABEL: Record<LoginStatus, string> = {
   closed: 'Closed',
 };
 
-// The inventory never holds a secret. A long run of digits in free text is
-// almost always a card or bank account number, so it is turned away.
-const LONG_NUMBER = /(?:\d[ -]?){12,}/;
+// Passwords are kept encrypted (login_password_set), account numbers as is.
+// A full card number in free text is still turned away: a run of 13 to 19
+// digits that passes the card checksum (Luhn).
+const DIGIT_RUN = /(?:\d[ -]?){13,19}/g;
+function luhn(digits: string): boolean {
+  let sum = 0;
+  for (let i = 0; i < digits.length; i++) {
+    let d = Number(digits[digits.length - 1 - i]);
+    if (i % 2) d = d * 2 > 9 ? d * 2 - 9 : d * 2;
+    sum += d;
+  }
+  return sum % 10 === 0;
+}
+const hasCardNumber = (s: string) => (s.match(DIGIT_RUN) ?? []).some((m) => luhn(m.replace(/\D/g, '')));
 
 // Why an account can't be saved, or null. card_expires is a month (YYYY-MM).
 export function loginProblem(l: { name: string | null; category: string; status: string; card_last4: string | null; card_expires: string | null; login: string | null; notes: string | null }): string | null {
@@ -24,7 +35,7 @@ export function loginProblem(l: { name: string | null; category: string; status:
   if (!LOGIN_CATEGORIES.includes(l.category as never) || !LOGIN_STATUSES.includes(l.status as never)) return 'Invalid category or status';
   if (l.card_last4 && !/^\d{4}$/.test(l.card_last4)) return 'Card: the last four digits only';
   if (l.card_expires && !/^\d{4}-\d{2}$/.test(l.card_expires)) return 'Card expiry must be a month';
-  if ([l.login, l.notes].some((s) => s && LONG_NUMBER.test(s))) return 'That looks like a card or account number. Keep it in the password manager.';
+  if ([l.login, l.notes].some((s) => s && hasCardNumber(s))) return 'That looks like a full card number. Keep only the last four.';
   return null;
 }
 

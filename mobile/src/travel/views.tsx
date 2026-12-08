@@ -32,6 +32,9 @@ export function useLoad<T>(load: () => Promise<T>): { data: T | null; loaded: bo
 
 // A bare native header: just the back button, the screen carries the title.
 export const TRAVEL_HEADER = { title: "Travel", headerTitle: "", headerShadowVisible: false, headerStyle: { backgroundColor: C.bg } };
+// Now, Upcoming, Past and Map are the tab itself: no header band, so they sit
+// like every other tab.
+export const TRAVEL_TAB = { title: "Travel", headerShown: false };
 
 type Live = { current: Trip | null; upcoming: Trip[]; legs: Leg[]; home: Home; today: string };
 
@@ -48,7 +51,7 @@ export function LiveTravel({ mode }: { mode: "auto" | "upcoming" }) {
   const showCurrent = mode === "auto" && !!data?.current;
   return (
     <Screen title="Travel" sub={showCurrent ? "Where you are today" : "Where you are going next"} refreshing={refreshing} onRefresh={refresh}>
-      <Stack.Screen options={TRAVEL_HEADER} />
+      <Stack.Screen options={TRAVEL_TAB} />
       <TravelTabs active={showCurrent ? "current" : "upcoming"} hasCurrent={!!data?.current} />
       {error ? <Err msg={error} /> : null}
       {!data ? (
@@ -112,7 +115,7 @@ function TodayOnTrip({ trip, legs, today }: { trip: Trip; legs: Leg[]; today: st
       {stay && checkout ? (
         <View style={{ marginBottom: 8 }}>
           <Text style={t.stopDetail}>
-            Staying at <Text style={{ fontWeight: "700", color: "#04102D" }}>{stay.destination?.name ?? stay.provider ?? "Hotel"}</Text> · check out{" "}
+            Staying at <Text style={{ fontWeight: "700", color: C.navy }}>{stay.destination?.name ?? stay.provider ?? "Hotel"}</Text> · check out{" "}
             {daysBetween(today, checkout) === 1 ? "tomorrow" : fmtDay(checkout)}
           </Text>
           {stay.address ? <Text style={t.small}>{stay.address}</Text> : null}

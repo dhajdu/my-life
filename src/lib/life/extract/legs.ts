@@ -2,8 +2,10 @@
 // No runtime imports (only types), so `node --experimental-strip-types` can
 // load it directly from scripts/life/test-travel.ts.
 
+import type { ExtractedEntryDoc } from './entry-docs';
+
 export type LegKind = 'flight' | 'hotel' | 'train' | 'car' | 'event';
-export type EmailKind = LegKind | 'cancellation' | 'change' | 'not_travel';
+export type EmailKind = LegKind | 'cancellation' | 'change' | 'entry_document' | 'not_travel';
 export type LegStatus = 'confirmed' | 'changed' | 'cancelled';
 
 // One leg as Claude (or the iCal mapper) returns it. Times are LOCAL wall-clock
@@ -34,6 +36,7 @@ export interface TravelExtraction {
   confidence: number;
   notes: string | null;
   legs: ExtractedLeg[];
+  documents?: ExtractedEntryDoc[];
 }
 
 // A leg resolved to UTC, ready to compare with stored legs or write.

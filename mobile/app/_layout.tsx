@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Stack, useRouter, useSegments } from "expo-router";
+import { DarkTheme, Stack, ThemeProvider, useRouter, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -7,6 +7,8 @@ import * as SplashScreen from "expo-splash-screen";
 import { AuthProvider, useAuth } from "@/auth/session";
 import { ToastProvider } from "@/toast";
 import { C } from "@/ui";
+
+const THEME = { ...DarkTheme, colors: { ...DarkTheme.colors, background: C.bg, card: C.bg, text: C.navy, primary: C.mint, border: C.line } };
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
@@ -25,12 +27,15 @@ function Gate() {
 
   return (
     <>
-      <StatusBar style="dark" />
-      <Stack screenOptions={{ headerTintColor: C.blue, headerTitleStyle: { color: C.navy }, contentStyle: { backgroundColor: C.bg } }}>
+      <StatusBar style="light" />
+      <Stack screenOptions={{ headerTintColor: C.mint, headerTitleStyle: { color: C.navy }, headerStyle: { backgroundColor: C.bg }, headerShadowVisible: false, contentStyle: { backgroundColor: C.bg } }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="sign-in" options={{ headerShown: false }} />
         <Stack.Screen name="food/add" options={{ title: "Add food", presentation: "modal" }} />
+        <Stack.Screen name="food/describe" options={{ title: "Describe or photo", presentation: "modal" }} />
+        <Stack.Screen name="food/week" options={{ title: "What you ate", headerBackTitle: "Food" }} />
         <Stack.Screen name="food/scan" options={{ title: "Scan a barcode", presentation: "modal" }} />
+        <Stack.Screen name="focus" options={{ headerShown: false, presentation: "fullScreenModal", animation: "fade" }} />
       </Stack>
     </>
   );
@@ -42,7 +47,9 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <ToastProvider>
           <AuthProvider>
-            <Gate />
+            <ThemeProvider value={THEME}>
+              <Gate />
+            </ThemeProvider>
           </AuthProvider>
         </ToastProvider>
       </SafeAreaProvider>

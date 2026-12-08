@@ -190,7 +190,7 @@ function FullPanel({ rows }: { rows: LabRow[] }) {
             const flag = r.flag !== "normal";
             const value = `${r.value !== null ? labFmt(Number(r.value)) : ""}${r.value !== null && r.value_text ? " · " : ""}${r.value_text ?? ""}${r.unit ? ` ${r.unit}` : ""}`;
             return (
-              <View key={r.id} style={{ paddingVertical: 5, borderTopWidth: 0.5, borderTopColor: C.line, backgroundColor: flag ? "#fdf0f6" : undefined }}>
+              <View key={r.id} style={{ paddingVertical: 5, borderTopWidth: 0.5, borderTopColor: C.line, backgroundColor: flag ? C.magentaSoft : undefined }}>
                 <View style={{ flexDirection: "row", gap: 10 }}>
                   <Text style={{ color: C.text, fontSize: 13, flex: 1 }} numberOfLines={2}>{r.analyte}</Text>
                   <Text style={{ color: C.navy, fontSize: 13, fontWeight: "700", flexShrink: 0, maxWidth: "45%", textAlign: "right" }} numberOfLines={2}>{value}</Text>

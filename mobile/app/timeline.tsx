@@ -132,7 +132,7 @@ export default function Timeline() {
         ) : null}
       </View>
 
-      <Pressable onPress={pickArea} style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: "#e6ebf3", borderRadius: 10, paddingVertical: 9, paddingHorizontal: 12, marginBottom: 10 }, pressed && { opacity: 0.6 }]}>
+      <Pressable onPress={pickArea} style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: C.raised, borderRadius: 10, paddingVertical: 9, paddingHorizontal: 12, marginBottom: 10 }, pressed && { opacity: 0.6 }]}>
         <Text style={{ color: C.muted, fontWeight: "600", flexShrink: 0 }}>Area</Text>
         <Text style={{ color: C.navy, fontWeight: "700", flex: 1 }} numberOfLines={1}>{area?.name ?? "All"}</Text>
         <Ionicons name="chevron-down" size={16} color={C.muted} />

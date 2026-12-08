@@ -71,7 +71,7 @@ export function TextField({ label, value, placeholder, onSave, maxLength, multil
         onPress={() => setOpen(true)}
         accessibilityRole="button"
         accessibilityLabel={`Edit ${label}`}
-        style={({ pressed }) => [b.box, { minHeight: 22 * minLines + 22 }, empty && { borderColor: C.line, borderStyle: "dashed" }, pressed && { backgroundColor: "#f0f5fd" }]}
+        style={({ pressed }) => [b.box, { minHeight: 22 * minLines + 22 }, empty && { borderColor: C.line, borderStyle: "dashed" }, pressed && { backgroundColor: C.raised }]}
       >
         {text}
         <Ionicons name={empty ? "add" : "create-outline"} size={18} color={empty ? C.blue : C.muted} style={{ marginTop: 2 }} />
@@ -145,11 +145,11 @@ export function Select<T extends string>({ value, options, onChange, title, disa
 
 export type Tone = "gray" | "navy" | "blue" | "mint" | "magenta";
 const TONES: Record<Tone, [string, string]> = {
-  gray: ["#e6ebf3", C.muted],
-  navy: [C.navy, "#fff"],
-  blue: ["#e8f0fd", C.blue],
-  mint: ["#dcfbef", C.mintInk],
-  magenta: ["#fbe6f0", C.magenta],
+  gray: [C.raised, C.muted],
+  navy: [C.raised, C.navy],
+  blue: [C.blueSoft, C.blue],
+  mint: [C.mintSoft, C.mintInk],
+  magenta: [C.magentaSoft, C.magenta],
 };
 
 export function Chip({ label, tone = "gray" }: { label: string; tone?: Tone }) {
@@ -213,7 +213,7 @@ export const b = StyleSheet.create({
   masked: { color: C.navy, fontSize: 16, fontWeight: "700", fontVariant: ["tabular-nums"], flexShrink: 1 },
   link: { color: C.blue, fontSize: 14, fontWeight: "700" },
   row: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10, minHeight: 44, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.line },
-  box: { flexDirection: "row", alignItems: "flex-start", gap: 8, borderWidth: 1.5, borderColor: "#c9d6ea", borderRadius: 12, paddingHorizontal: 12, paddingVertical: 11, backgroundColor: "#fff", minHeight: 44, marginVertical: 4 },
+  box: { flexDirection: "row", alignItems: "flex-start", gap: 8, borderWidth: 1.5, borderColor: C.line2, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 11, backgroundColor: C.raised, minHeight: 44, marginVertical: 4 },
   rowTitle: { flex: 1, color: C.navy, fontSize: 15, fontWeight: "600" },
   rowMeta: { color: C.muted, fontSize: 12, flexShrink: 0 },
 });

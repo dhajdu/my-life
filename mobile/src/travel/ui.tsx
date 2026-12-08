@@ -6,6 +6,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
 import { C } from "@/ui";
+import { FlapText } from "@/neon";
 import { daysBetween, fmtDuration, fmtRange, localDateKey, localTime, nightsLabel, nightsOf, placeCode, purposeLabel, purposeTone } from "./format";
 import type { PassProps } from "./pass";
 import type { Leg, LegKind, Purpose, Trip } from "./types";
@@ -13,7 +14,7 @@ import type { Leg, LegKind, Purpose, Trip } from "./types";
 // ---------- Tabs ----------
 
 const TABS = [
-  { key: "current", label: "Current", path: "/travel" },
+  { key: "current", label: "Now", path: "/travel" },
   { key: "upcoming", label: "Upcoming", path: "/travel/upcoming" },
   { key: "past", label: "Past", path: "/travel/past" },
   { key: "map", label: "Map", path: "/travel/map" },
@@ -30,7 +31,7 @@ export function TravelTabs({ active, hasCurrent }: { active: TravelTab; hasCurre
         const on = tab.key === active;
         return (
           <Pressable key={tab.key} disabled={off || on} onPress={() => router.replace(tab.path)} style={[t.tab, on && t.tabOn]}>
-            <Text style={[t.tabText, on && { color: C.navy }, off && { opacity: 0.4 }]}>{tab.label}</Text>
+            <Text numberOfLines={1} style={[t.tabText, on && { color: C.onAccent }, off && { opacity: 0.4 }]}>{tab.label}</Text>
           </Pressable>
         );
       })}
@@ -41,7 +42,7 @@ export function TravelTabs({ active, hasCurrent }: { active: TravelTab; hasCurre
 // ---------- Small pieces ----------
 
 export function Chip({ children, tone }: { children: ReactNode; tone?: [string, string] }) {
-  const [bg, ink] = tone ?? ["#e6ebf3", C.muted];
+  const [bg, ink] = tone ?? [C.raised, C.muted];
   return (
     <View style={[t.chip, { backgroundColor: bg }]}>
       <Text style={[t.chipText, { color: ink }]}>{children}</Text>
@@ -307,12 +308,12 @@ export function Pass(p: PassProps) {
 
       <View style={t.route}>
         <View style={{ flex: 1 }}>
-          <Text style={t.routeCode} numberOfLines={1} adjustsFontSizeToFit>{p.from.code}</Text>
+          <FlapText text={p.from.code} size={26} />
           <Text style={t.routeCity} numberOfLines={1}>{p.from.city}</Text>
         </View>
-        <Ionicons name="airplane" size={22} color={C.mint} />
+        <Ionicons name="airplane" size={22} color={C.yellow} style={{ textShadowColor: C.yellow, textShadowRadius: 10 }} />
         <View style={{ flex: 1, alignItems: "flex-end" }}>
-          <Text style={t.routeCode} numberOfLines={1} adjustsFontSizeToFit>{p.to.code}</Text>
+          <FlapText text={p.to.code} size={26} />
           <Text style={t.routeCity} numberOfLines={1}>{p.to.city}</Text>
         </View>
       </View>
@@ -353,15 +354,16 @@ export function Pass(p: PassProps) {
 }
 
 export const t = StyleSheet.create({
-  tabs: { flexDirection: "row", borderBottomWidth: 1, borderBottomColor: C.line, marginBottom: 14 },
-  tab: { flex: 1, alignItems: "center", paddingVertical: 10, borderBottomWidth: 2, borderBottomColor: "transparent", marginBottom: -1 },
-  tabOn: { borderBottomColor: C.blue },
-  tabText: { color: C.muted, fontWeight: "700", fontSize: 14 },
+  // The same pill row as the One Thing's Ladder | Edit goals | Track record.
+  tabs: { flexDirection: "row", backgroundColor: C.raised, borderRadius: 999, padding: 3, marginBottom: 12 },
+  tab: { flex: 1, minHeight: 40, justifyContent: "center", alignItems: "center", paddingVertical: 8, borderRadius: 999 },
+  tabOn: { backgroundColor: C.mint },
+  tabText: { color: C.navy, fontWeight: "700" },
   chip: { borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3, alignSelf: "flex-start" },
   chipText: { fontSize: 12, fontWeight: "700" },
   empty: { color: C.muted, fontSize: 14, paddingVertical: 12, lineHeight: 20 },
   section: { color: C.navy, fontSize: 17, fontWeight: "800", marginTop: 18, marginBottom: 8 },
-  code: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "#eef2f8", borderWidth: 1, borderColor: C.line, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, alignSelf: "flex-start" },
+  code: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: C.raised, borderWidth: 1, borderColor: C.line, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, alignSelf: "flex-start" },
   codeText: { fontFamily: "Menlo", fontSize: 13, fontWeight: "700", color: C.navy },
   codeHint: { fontSize: 12, color: C.muted },
   row: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 11, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.line },
@@ -372,22 +374,21 @@ export const t = StyleSheet.create({
   dow: { color: C.muted, fontSize: 11, fontWeight: "700", textTransform: "uppercase" },
   dnum: { color: C.navy, fontSize: 22, fontWeight: "800" },
   stop: { paddingVertical: 6 },
-  stopIcon: { width: 26, height: 26, borderRadius: 13, backgroundColor: "#e8f0fd", alignItems: "center", justifyContent: "center", marginTop: 1 },
+  stopIcon: { width: 26, height: 26, borderRadius: 13, backgroundColor: C.blueSoft, alignItems: "center", justifyContent: "center", marginTop: 1 },
   stopHead: { color: C.navy, fontWeight: "700", fontSize: 15 },
   stopDetail: { color: C.text, fontSize: 14 },
   small: { color: C.muted, fontSize: 12 },
   link2: { color: C.muted, fontSize: 12, paddingVertical: 2 },
-  source: { backgroundColor: "#eef2f8", borderRadius: 8, padding: 10, marginTop: 4 },
+  source: { backgroundColor: C.raised, borderRadius: 8, padding: 10, marginTop: 4 },
   dur: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 6, marginLeft: 36 },
-  durTrack: { flex: 1, height: 4, borderRadius: 2, backgroundColor: "#e6ebf3", overflow: "hidden" },
+  durTrack: { flex: 1, height: 4, borderRadius: 2, backgroundColor: C.raised, overflow: "hidden" },
   durFill: { height: "100%", backgroundColor: C.blue, borderRadius: 2 },
   nights: { flexDirection: "row", alignItems: "center", gap: 3, marginTop: 6, marginLeft: 36, flexWrap: "wrap" },
-  nightDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: C.navy },
-  pass: { backgroundColor: C.navy, borderRadius: 18, padding: 16, marginBottom: 14 },
+  nightDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: C.mint },
+  pass: { backgroundColor: C.deep, borderRadius: 22, padding: 16, marginBottom: 14, borderWidth: 1, borderColor: "rgba(61,139,255,0.55)", shadowColor: C.blue, shadowOpacity: 0.5, shadowRadius: 18, shadowOffset: { width: 0, height: 0 } },
   passLabel: { color: C.mint, fontSize: 11, fontWeight: "800", textTransform: "uppercase", letterSpacing: 0.6 },
   passTitle: { color: "#fff", fontSize: 20, fontWeight: "800", marginTop: 4 },
   route: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 14 },
-  routeCode: { color: "#fff", fontSize: 34, fontWeight: "900", letterSpacing: 1 },
   routeCity: { color: "#a9b5cf", fontSize: 12 },
   fields: { flexDirection: "row", flexWrap: "wrap", marginTop: 14, rowGap: 10 },
   field: { width: "50%", paddingRight: 8 },

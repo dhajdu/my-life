@@ -1,13 +1,14 @@
 // The to-do list as a phone list: Today, Upcoming and Done side by side; swipe
 // or tap the switch to move between them. Tap the box to tick an item off (it
-// checks, then leaves for Done, with Undo); tap the words to edit, move, add a
-// sub-item or drop it. Same rows and rules as the web journal's list.
+// checks, then leaves for Done, with Undo); tap the arrow to move it between
+// Today and Upcoming; tap the words to edit, move, add a sub-item or drop it.
+// Same rows and rules as the web journal's list.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Pressable, ScrollView, Text, View, type LayoutChangeEvent } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { addTodo, dropTodo, getTodos, planTodo, renameTodo, setTodoDone, undropTodo, type Todo, type TodoNode } from "@/lib/journal";
+import { addTodo, doneCount, dropTodo, getTodos, planTodo, renameTodo, setTodoDone, undropTodo, type Todo, type TodoNode } from "@/lib/journal";
 import { Editor } from "@/Editor";
 import { useToast } from "@/toast";
 import { Button, C, Muted, Segmented } from "@/ui";
@@ -15,7 +16,7 @@ import { Button, C, Muted, Segmented } from "@/ui";
 type Pane = "today" | "upcoming" | "done";
 const PANES: Pane[] = ["today", "upcoming", "done"];
 
-export function Todos({ date, isToday = true, onChange }: { date: string; isToday?: boolean; onChange?: () => void }) {
+export function Todos({ date, isToday = true, onChange, onCounts }: { date: string; isToday?: boolean; onChange?: () => void; onCounts?: (done: number, total: number) => void }) {
   const toast = useToast();
   const [todos, setTodos] = useState<{ open: TodoNode[]; done: TodoNode[] } | null>(null);
   const [pane, setPane] = useState<Pane>("today");
@@ -68,7 +69,19 @@ export function Todos({ date, isToday = true, onChange }: { date: string; isToda
     upcoming: open.filter((t) => t.planned_on !== date),
     done: todos?.done ?? [],
   };
+  const nDone = todos ? doneCount(todos.done, date) : 0;
+  const nOpen = lists.today.reduce((n, t) => n + 1 + t.children.length, 0);
+  useEffect(() => { if (todos) onCounts?.(nDone, nDone + nOpen); }, [todos, nDone, nOpen, onCounts]);
   const label: Record<Pane, string> = { today: isToday ? "Today" : "That day", upcoming: "Upcoming", done: "Done" };
+
+  // Move between Today and Upcoming: the row leaves at once, sub-items go with it.
+  const move = (t: Todo) => {
+    const to = t.planned_on === date ? null : date;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
+    setTodos((s) => s && { ...s, open: s.open.map((n) => (n.id === t.id ? { ...n, planned_on: to } : n)) });
+    after(() => planTodo(t.id, to));
+    toast({ text: `Moved to ${to ? label.today : label.upcoming}`, icon: to ? "arrow-back-circle" : "arrow-forward-circle", undo: () => after(() => planTodo(t.id, t.planned_on)) });
+  };
 
   const row = (x: Todo, isRoot: boolean, inDone: boolean) => {
     const ticked = inDone ? x.done_on === date : ticking.has(x.id);
@@ -79,12 +92,22 @@ export function Todos({ date, isToday = true, onChange }: { date: string; isToda
           <View style={{ width: 44 }} />
         ) : (
           <Pressable onPress={() => tick(x, !ticked)} hitSlop={6} accessibilityRole="checkbox" accessibilityState={{ checked: ticked }} style={{ width: 44, paddingVertical: 11, alignItems: "flex-start" }}>
-            <Ionicons name={ticked ? "checkmark-circle" : "ellipse-outline"} size={26} color={ticked ? C.mintInk : "#9fb0cc"} />
+            <Ionicons name={ticked ? "checkmark-circle" : "ellipse-outline"} size={26} color={ticked ? C.mintInk : C.muted} />
           </Pressable>
         )}
         <Pressable onPress={() => setEditing({ t: x, isRoot })} style={({ pressed }) => [{ flex: 1, paddingVertical: 13, paddingRight: 4 }, pressed && { opacity: 0.5 }]}>
           <Text style={{ color: parentOnly ? C.muted : C.text, fontSize: 16, lineHeight: 21, textDecorationLine: ticked ? "line-through" : "none", opacity: ticked && !inDone ? 0.5 : 1 }}>{x.title}</Text>
         </Pressable>
+        {isRoot && !inDone ? (
+          <Pressable
+            onPress={() => move(x)}
+            accessibilityRole="button"
+            accessibilityLabel={`Move to ${x.planned_on === date ? label.upcoming : label.today}`}
+            style={({ pressed }) => [{ width: 44, paddingVertical: 11, alignItems: "flex-end" }, pressed && { opacity: 0.5 }]}
+          >
+            <Ionicons name={x.planned_on === date ? "arrow-forward-circle-outline" : "arrow-back-circle-outline"} size={26} color={C.blue} />
+          </Pressable>
+        ) : null}
       </View>
     );
   };
@@ -114,7 +137,6 @@ export function Todos({ date, isToday = true, onChange }: { date: string; isToda
   );
 
   const e = editing?.t;
-  const planned = e?.planned_on === date;
   return (
     <View onLayout={(ev: LayoutChangeEvent) => setWidth(ev.nativeEvent.layout.width)}>
       <Segmented options={PANES.map((p) => ({ value: p, label: `${label[p]}${todos ? ` ${lists[p].length}` : ""}` }))} value={pane} onChange={go} />
@@ -149,15 +171,7 @@ export function Todos({ date, isToday = true, onChange }: { date: string; isToda
         }}
       >
         {e && !e.done_on && editing?.isRoot ? (
-          <Button
-            kind="outline"
-            label={planned ? "Move to Upcoming" : `Move to ${isToday ? "Today" : "that day"}`}
-            onPress={() => {
-              setEditing(null);
-              after(() => planTodo(e.id, planned ? null : date));
-              toast({ text: planned ? "Moved to Upcoming" : "Moved to Today", icon: "arrow-forward-circle", undo: () => after(() => planTodo(e.id, planned ? date : null)) });
-            }}
-          />
+          <Button kind="outline" label={`Move to ${e.planned_on === date ? label.upcoming : label.today}`} onPress={() => { setEditing(null); move(e); }} />
         ) : null}
         {e && editing?.isRoot ? <Button kind="outline" label="Add a sub-item" onPress={() => { setEditing(null); setAdding({ pane, parent: e }); }} /> : null}
         {e ? (

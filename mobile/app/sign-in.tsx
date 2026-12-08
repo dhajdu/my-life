@@ -20,7 +20,7 @@ export default function SignIn() {
   };
 
   return (
-    <SafeAreaView style={[s.safe, { backgroundColor: C.navy }]}>
+    <SafeAreaView style={[s.safe, { backgroundColor: C.bg }]}>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, justifyContent: "center", padding: 24 }}>
         <Text style={{ color: C.mint, fontSize: 34, fontWeight: "800" }}>My Life</Text>
         <Text style={{ color: "#c5cfe6", fontSize: 15, marginBottom: 24 }}>Private. Sign in once.</Text>

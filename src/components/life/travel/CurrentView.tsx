@@ -1,15 +1,17 @@
 import { EmptyState, PageHeader } from '@/components/life/ui';
 import { TravelTabs } from './TravelTabs';
+import { EntryDocuments } from './EntryDocuments';
 import { Itinerary, itineraryDays } from './Itinerary';
 import { NextTripPass } from './NextTripPass';
 import { TodayOnTrip } from './TodayOnTrip';
 import { passPropsFor } from './pass';
 import { fmtDay } from './format';
+import type { Covered } from '@/lib/life/extract/entry-docs';
 import type { Leg, Trip } from './types';
 
 // The trip underway: today's bookings first, then what is left of the trip,
 // with the days already behind you folded away.
-export function CurrentView({ trip, legs, today }: { trip: Trip; legs: Leg[]; today: string }) {
+export function CurrentView({ trip, legs, entry, today }: { trip: Trip; legs: Leg[]; entry: Covered[]; today: string }) {
   const days = itineraryDays(legs);
   const hasLater = days.some((d) => d > today);
   const hasEarlier = days.some((d) => d < today);
@@ -22,6 +24,8 @@ export function CurrentView({ trip, legs, today }: { trip: Trip; legs: Leg[]; to
 
       <div className="space-y-8">
         <NextTripPass {...passPropsFor(trip, legs, today)} />
+
+        <EntryDocuments entry={entry} today={today} />
 
         <section>
           <h2 className="life-card-title">Today</h2>

@@ -5,6 +5,7 @@ import { Card, Chip, EmptyState, PageHeader, buttonClass, primaryButtonClass } f
 import { SaveButton } from '@/components/life/SaveButton';
 import { formatDate, localToday } from '@/lib/life/metrics';
 import { deleteLogin, saveLogin } from './actions';
+import { PasswordInput, SavedPassword } from './Password';
 import { CATEGORIES, STATUSES, STATUS_LABEL } from './options';
 
 export const metadata: Metadata = { title: 'Accounts', robots: { index: false, follow: false } };
@@ -22,6 +23,8 @@ type Login = {
   card_last4: string | null;
   card_expires: string | null;
   member_number: string | null;
+  account_number: string | null;
+  password_secret: string | null;
   checked_on: string | null;
   notes: string | null;
 };
@@ -33,10 +36,13 @@ function expired(l: Login, today: string) {
   return !!l.card_expires && l.card_expires < `${today.slice(0, 7)}-01`;
 }
 
+// No password saved here or in the password manager.
+const noPassword = (l: Login) => !l.password_secret && !l.vault_ref;
+
 // Something to do: a password to change, an account to close, a card past its
-// expiry, or a secret not yet in the password manager.
+// expiry, or no password on record.
 function needsWork(l: Login, today: string) {
-  return l.status === 'rotate' || l.status === 'close' || expired(l, today) || !l.vault_ref;
+  return l.status === 'rotate' || l.status === 'close' || expired(l, today) || noPassword(l);
 }
 
 function Fields({ l, entities }: { l?: Login; entities: string[] }) {
@@ -71,12 +77,25 @@ function Fields({ l, entities }: { l?: Login; entities: string[] }) {
         <input name="login" defaultValue={l?.login ?? ''} autoComplete="off" />
       </label>
       <label className="grid gap-1 text-sm">
+        <span className="font-semibold text-navy">Password</span>
+        <PasswordInput hasSaved={!!l?.password_secret} />
+        {l?.password_secret && (
+          <span className="flex items-center gap-2 text-xs text-muted">
+            <input type="checkbox" name="clear_password" /> Remove the saved password
+          </span>
+        )}
+      </label>
+      <label className="grid gap-1 text-sm">
         <span className="font-semibold text-navy">Password manager item</span>
         <input name="vault_ref" defaultValue={l?.vault_ref ?? ''} placeholder="1Password › Chase AIO" autoComplete="off" />
       </label>
       <label className="grid gap-1 text-sm">
         <span className="font-semibold text-navy">Website</span>
         <input name="url" type="url" defaultValue={l?.url ?? ''} placeholder="https://" autoComplete="off" />
+      </label>
+      <label className="grid gap-1 text-sm">
+        <span className="font-semibold text-navy">Account number</span>
+        <input name="account_number" defaultValue={l?.account_number ?? ''} autoComplete="off" />
       </label>
       <label className="grid gap-1 text-sm">
         <span className="font-semibold text-navy">Member or loyalty number</span>
@@ -102,7 +121,7 @@ function Fields({ l, entities }: { l?: Login; entities: string[] }) {
 }
 
 // Settings › Accounts: every online account, who it belongs to and what to do
-// with it. The secrets stay in the password manager; this page says where.
+// with it. Passwords are encrypted in Vault and shown only when the eye is tapped.
 export default async function AccountsPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
   const { supabase } = await requireOwner();
   const today = localToday();
@@ -122,7 +141,7 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
     <div className="max-w-4xl space-y-5">
       <PageHeader
         title="Accounts"
-        subtitle="Every login, who it belongs to and what to do with it. Passwords live in the password manager, never here."
+        subtitle="Every login, who it belongs to and what to do with it. Passwords are encrypted and shown only when you tap the eye."
         actions={
           <nav className="life-seg" aria-label="Show">
             {(Object.keys(VIEWS) as View[]).map((v) => (
@@ -161,13 +180,15 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
                           ••{l.card_last4}{l.card_expires ? ` ${expired(l, today) ? 'expired' : 'exp'} ${formatDate(l.card_expires, { month: 'short', year: '2-digit' })}` : ''}
                         </Chip>
                       )}
-                      {l.status !== 'closed' && !l.vault_ref && <Chip tone="blue">Not in vault</Chip>}
+                      {l.status !== 'closed' && noPassword(l) && <Chip tone="blue">No password</Chip>}
                       {l.has_2fa && <Chip tone="mint">2FA</Chip>}
                     </span>
                   </summary>
                   <div className="mt-3 space-y-3">
                     <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
+                      {l.password_secret && (<><dt className="text-muted">Password</dt><dd><SavedPassword id={l.id} /></dd></>)}
                       {l.vault_ref && (<><dt className="text-muted">Vault</dt><dd>{l.vault_ref}</dd></>)}
+                      {l.account_number && (<><dt className="text-muted">Account no.</dt><dd className="font-mono">{l.account_number}</dd></>)}
                       {l.member_number && (<><dt className="text-muted">Member no.</dt><dd>{l.member_number}</dd></>)}
                       {l.url && (<><dt className="text-muted">Website</dt><dd><a href={l.url} target="_blank" rel="noreferrer" className="text-blue">{l.url}</a></dd></>)}
                       {l.notes && (<><dt className="text-muted">Notes</dt><dd className="whitespace-pre-wrap">{l.notes}</dd></>)}

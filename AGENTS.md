@@ -2,7 +2,7 @@
 
 This file is for Claude Code, Codex, Cursor or any other coding agent working in this repository. To **install** My Life, follow `README.md` from the top. This file is for **changing** it afterwards.
 
-My Life is a Next.js 16 App Router application for one person: a private life database under `/life`. Stack: TypeScript, React 19, Tailwind v4, Supabase (Postgres, Auth, Storage), Claude (Anthropic API), Vercel.
+My Life is a Next.js 16 App Router application for one person: a private life database under `/life`. Stack: TypeScript, React 19, Tailwind v4, Supabase (Postgres, Auth, Storage), Claude (through Vercel AI Gateway, `src/lib/life/claude.ts`), Vercel.
 
 ## Start here
 
@@ -43,7 +43,7 @@ There is one owner. `public.life_settings.owner_email` is the only address the d
 ## Database
 
 - Row-level security stays on for every table. Owner tables carry `owner_id` and an owner-only policy.
-- Ask reads through the `life_reader` role and only the tables granted to it; the MCP assistant runs as `life_assistant` with its own short list. Do not grant either role `logins`, `addresses` or `integrations`.
+- Ask reads through the `life_reader` role and only the tables granted to it; the MCP assistant runs as `life_assistant` with its own short list. Do not grant either role `logins`, `addresses`, `entry_documents` or `integrations`, or execute on `login_password_reveal`.
 - Security-definer functions set a locked `search_path` and revoke default execute.
 - To change the database, add a numbered file to `supabase/upgrades/` (for example `001_add_mood.sql`), keep it additive and safe to run twice, and apply it to your project with psql.
 - When a table Ask should know about changes, update `src/lib/life/ask/schema.ts`.

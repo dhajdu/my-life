@@ -136,3 +136,40 @@ export function adaptiveEstimate(kcal: DailyPoint[], weight: DailyPoint[], to: s
   const avgIn = logged.reduce((a, p) => a + p.value, 0) / logged.length;
   return { from, to, loggedDays: logged.length, avgIn: Math.round(avgIn), kgPerWeek: Math.round(slope * 7 * 100) / 100, burn: Math.round(avgIn - slope * 7700) };
 }
+
+// ===== Macro presets =====
+
+// Three ways to split the calorie target into protein, carbs and fat, as shares
+// of the target's calories (4 kcal per gram of protein or carbs, 9 per gram of fat).
+// Grams come from the target alone: workout earn-back raises the calorie budget,
+// not the macro goals.
+export const MACRO_PRESETS = [
+  { key: 'high_protein', label: 'High protein', note: 'Losing fat, keeping muscle', protein: 0.4, carbs: 0.3, fat: 0.3 },
+  { key: 'balanced', label: 'Balanced', note: 'Maintenance, more carbs for sport', protein: 0.3, carbs: 0.4, fat: 0.3 },
+  { key: 'low_carb', label: 'Low carb', note: 'Eggs, cheese and butter days', protein: 0.35, carbs: 0.1, fat: 0.55 },
+] as const;
+export type MacroPreset = (typeof MACRO_PRESETS)[number]['key'];
+
+export function macroGrams(kcal: number, preset: MacroPreset): { protein_g: number; carbs_g: number; fat_g: number } {
+  const p = MACRO_PRESETS.find((x) => x.key === preset) ?? MACRO_PRESETS[0];
+  return { protein_g: Math.round((kcal * p.protein) / 4), carbs_g: Math.round((kcal * p.carbs) / 4), fat_g: Math.round((kcal * p.fat) / 9) };
+}
+
+// The preset a target's grams match, or null when they were typed by hand.
+export function presetOf(t: Pick<Target, 'kcal' | 'protein_g' | 'carbs_g' | 'fat_g'> | null): MacroPreset | null {
+  if (!t?.kcal) return null;
+  for (const p of MACRO_PRESETS) {
+    const g = macroGrams(t.kcal, p.key);
+    if (Math.abs((t.protein_g ?? -9) - g.protein_g) <= 1 && Math.abs((t.carbs_g ?? -9) - g.carbs_g) <= 1 && Math.abs((t.fat_g ?? -9) - g.fat_g) <= 1) return p.key;
+  }
+  return null;
+}
+
+// How a macro stands against its goal. Protein is a floor to reach ("met");
+// carbs and fat are ceilings ("over" once past them).
+export type MacroKey = 'protein_g' | 'carbs_g' | 'fat_g';
+export function macroStatus(key: MacroKey, v: number, goal: number | null): 'none' | 'met' | 'over' | 'under' {
+  if (!goal) return 'none';
+  if (key === 'protein_g') return v >= goal ? 'met' : 'under';
+  return v > goal ? 'over' : 'under';
+}

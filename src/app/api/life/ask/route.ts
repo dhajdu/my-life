@@ -22,7 +22,7 @@ export async function POST(request: Request) {
   if (!ctx) return Response.json({ error: 'Not signed in.' }, { status: 401 });
 
   if (!askConfigured()) {
-    return Response.json({ error: 'Ask is not configured: ANTHROPIC_API_KEY is not set.' }, { status: 503 });
+    return Response.json({ error: 'Ask is not configured: Claude runs through Vercel AI Gateway, which is only reachable on Vercel.' }, { status: 503 });
   }
 
   let body: { question?: unknown; history?: unknown };

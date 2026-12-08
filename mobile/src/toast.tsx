@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { C } from "@/ui";
+import { glow } from "@/neon";
 
 type Toast = { text: string; icon?: keyof typeof Ionicons.glyphMap; undo?: () => void; tone?: "ok" | "error" };
 const Ctx = createContext<(t: Toast | string) => void>(() => undefined);
@@ -39,7 +40,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       {toast ? (
         <Animated.View pointerEvents="box-none" style={{ position: "absolute", top: insets.top + 6, left: 16, right: 16, alignItems: "center", transform: [{ translateY: y }] }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: C.navy, borderRadius: 999, paddingVertical: 10, paddingLeft: 14, paddingRight: toast.undo ? 8 : 18, shadowColor: "#000", shadowOpacity: 0.2, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, maxWidth: "100%" }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: C.deep, borderWidth: 1, borderColor: toast.tone === "error" ? C.magenta : C.mint, borderRadius: 999, paddingVertical: 10, paddingLeft: 14, paddingRight: toast.undo ? 8 : 18, ...glow(toast.tone === "error" ? C.magenta : C.mint, 16, 0.6), maxWidth: "100%" }}>
             <Ionicons name={toast.icon ?? (toast.tone === "error" ? "alert-circle" : "checkmark-circle")} size={20} color={toast.tone === "error" ? C.magenta : C.mint} />
             <Text style={{ color: "#fff", fontWeight: "600", fontSize: 15, flexShrink: 1 }} numberOfLines={2}>{toast.text}</Text>
             {toast.undo ? (

@@ -8,17 +8,17 @@ const EAS_PROJECT_ID = "";
 const EXPO_OWNER: string | undefined = undefined; // your Expo account or organisation
 const BUNDLE_ID = "com.example.mylife"; // unique to you, e.g. com.yourname.mylife
 
-const CAMERA = "Scan a food barcode to log it. Nothing is recorded or shared.";
+const CAMERA = "Scan a food barcode, or photograph a meal so Claude can work out what is in it.";
 
 const config: ExpoConfig = {
   name: "My Life",
   slug: "my-life",
   owner: EXPO_OWNER,
   scheme: "mylife",
-  version: "1.0.1", // runtimeVersion follows it: raise it with every native change so JS updates never reach an older binary
+  version: "1.2.0", // runtimeVersion follows it: raise it with every native change so JS updates never reach an older binary
   orientation: "portrait",
   icon: "./assets/icon.png",
-  userInterfaceStyle: "light",
+  userInterfaceStyle: "dark",
   platforms: ["ios", "android"],
   // JavaScript-only fixes ship as EAS Updates to builds of the same app version.
   runtimeVersion: { policy: "appVersion" },
@@ -34,7 +34,8 @@ const config: ExpoConfig = {
     "expo-router",
     "expo-secure-store",
     ["expo-camera", { cameraPermission: CAMERA, barcodeScannerEnabled: true }],
-    ["expo-splash-screen", { image: "./assets/splash-icon.png", imageWidth: 160, backgroundColor: "#04102D" }],
+    ["expo-image-picker", { photosPermission: "Choose a meal photo so Claude can work out what is in it." }],
+    ["expo-splash-screen", { image: "./assets/splash-icon.png", imageWidth: 160, backgroundColor: "#070A1C" }],
   ],
   extra: { eas: EAS_PROJECT_ID ? { projectId: EAS_PROJECT_ID } : undefined },
 };

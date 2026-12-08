@@ -59,7 +59,7 @@ export default function OneThing() {
   const goalLines = (rows: GoalRow[]) => rows.map((g) => <GoalItem key={g.id} goal={g} onChanged={load} onError={setError} />);
 
   return (
-    <Page title="The One Thing" eyebrow={longDate} sub={day ? `Day ${day} of the routine` : undefined} refreshing={loading && !!focus} onRefresh={load}>
+    <Page tab title="The One Thing" eyebrow={longDate} sub={day ? `Day ${day} of the routine` : undefined} refreshing={loading && !!focus} onRefresh={load}>
       <GoalsTabs active="ladder" />
       {error ? <Err msg={error} /> : null}
       {loading && !focus ? <Loading /> : null}
@@ -199,7 +199,7 @@ function Vision({ vision, until, onSave }: { vision: Focus["vision"]; until: num
         onPress={() => setEditingPicture(true)}
         accessibilityRole="button"
         accessibilityLabel="Edit the picture"
-        style={({ pressed }) => [box, !first && { borderColor: C.line, borderStyle: "dashed" }, pressed && { backgroundColor: "#f0f5fd" }]}
+        style={({ pressed }) => [box, !first && { borderColor: C.line, borderStyle: "dashed" }, pressed && { backgroundColor: C.raised }]}
       >
         <View style={{ flex: 1 }}>
           <Text style={{ color: first ? C.text : C.muted, fontSize: 16, lineHeight: 22 }}>{first ?? "At the end of the five years, this is my life…"}</Text>
@@ -231,6 +231,8 @@ function Vision({ vision, until, onSave }: { vision: Focus["vision"]; until: num
   );
 }
 
-const box = { flexDirection: "row" as const, alignItems: "flex-start" as const, gap: 8, borderWidth: 1.5, borderColor: "#c9d6ea", borderRadius: 12, paddingHorizontal: 12, paddingVertical: 11, backgroundColor: "#fff", minHeight: 44, marginVertical: 4 };
+const box = { flexDirection: "row" as const, alignItems: "flex-start" as const, gap: 8, borderWidth: 1.5, borderColor: C.line2, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 11, backgroundColor: C.raised, minHeight: 44, marginVertical: 4 };
 const link = { flexDirection: "row" as const, alignItems: "center" as const, gap: 6, minHeight: 44 };
 const label = { color: C.muted, fontSize: 12, fontWeight: "700" as const, marginTop: 10, marginBottom: 2 };
+
+export { ScreenError as ErrorBoundary } from "@/ScreenError";

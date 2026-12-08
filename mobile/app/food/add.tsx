@@ -136,6 +136,10 @@ export default function AddFood() {
     <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled">
       <Stack.Screen options={{ headerRight: () => scanButton }} />
       <Segmented options={MEALS.map((m) => ({ value: m, label: MEAL_LABEL[m] }))} value={meal} onChange={setMeal} />
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        <View style={{ flex: 1 }}><Button label="Describe" kind="outline" onPress={() => router.replace({ pathname: "/food/describe", params: { meal, date } })} /></View>
+        <View style={{ flex: 1 }}><Button label="Photo" kind="outline" onPress={() => router.replace({ pathname: "/food/describe", params: { meal, date, camera: "1" } })} /></View>
+      </View>
       <Segmented options={TABS} value={tab} onChange={setTab} />
       {error ? <Err msg={error} /> : null}
       {tab === "recent" ? <Card>{list(recent, "Nothing logged yet. Search or scan to start.")}</Card> : null}
@@ -196,7 +200,7 @@ function Manual({ barcode, onSaved }: { barcode: string | null; onSaved: (f: Foo
 
 function Round({ icon, onPress }: { icon: "add" | "remove"; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} hitSlop={6} style={({ pressed }) => [{ width: 48, height: 48, borderRadius: 24, backgroundColor: "#e8f0fd", alignItems: "center", justifyContent: "center" }, pressed && { opacity: 0.5 }]}>
+    <Pressable onPress={onPress} hitSlop={6} style={({ pressed }) => [{ width: 48, height: 48, borderRadius: 24, backgroundColor: C.blueSoft, alignItems: "center", justifyContent: "center" }, pressed && { opacity: 0.5 }]}>
       <Ionicons name={icon} size={26} color={C.blue} />
     </Pressable>
   );
@@ -228,3 +232,5 @@ function FoodRow({ name, brand, detail, kcal, scanned, times, onPress }: { name:
     </Pressable>
   );
 }
+
+export { ScreenError as ErrorBoundary } from "@/ScreenError";

@@ -17,18 +17,18 @@ async function shrink(file: File): Promise<File> {
     canvas.width = Math.round(bmp.width * scale);
     canvas.height = Math.round(bmp.height * scale);
     canvas.getContext('2d')!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/jpeg', 0.85));
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/jpeg', 0.7));
     return blob ? new File([blob], 'food.jpg', { type: 'image/jpeg' }) : file;
   } catch {
     return file;
   }
 }
 
-function ReadButton() {
+function ReadButton({ what }: { what: 'text' | 'photo' }) {
   const { pending } = useFormStatus();
   return (
     <button type="submit" className="life-btn is-primary life-nut-pick-add" disabled={pending}>
-      {pending ? 'Reading the photo…' : 'Read photo'}
+      {pending ? 'Reading…' : what === 'text' ? 'Work it out' : 'Read photos'}
     </button>
   );
 }
@@ -46,7 +46,6 @@ function Review({ state, meal, date, logAction }: { state: PhotoState; meal: str
     <form action={logAction} className="life-card life-nut-review">
       <input type="hidden" name="meal" value={meal} />
       <input type="hidden" name="date" value={date} />
-      <input type="hidden" name="photo_path" value={state.photoPath ?? ''} />
       <input type="hidden" name="items" value={JSON.stringify(picks)} />
       <p className="life-nut-note">Claude&apos;s guesses. Untick what&apos;s wrong and fix portions before adding.</p>
       <ul className="life-nut-guesses">
@@ -62,7 +61,7 @@ function Review({ state, meal, date, logAction }: { state: PhotoState; meal: str
             </label>
             {i.on && (
               <div className="life-nut-guess-edit">
-                <span>Servings</span>
+                <span>Servings<br />P {fmt(i.per.protein_g * i.servings)} · C {fmt(i.per.carbs_g * i.servings)} · F {fmt(i.per.fat_g * i.servings)} g</span>
                 <div className="life-nut-stepper">
                   <button type="button" onClick={() => setServings(k, Math.max(0.25, i.servings - 0.5))} aria-label={`Less ${i.name}`}>−</button>
                   <input type="number" value={i.servings} min="0.25" step="0.25" inputMode="decimal" aria-label={`Servings of ${i.name}`}
@@ -82,44 +81,53 @@ function Review({ state, meal, date, logAction }: { state: PhotoState; meal: str
   );
 }
 
-// Wireframe C: take a photo, Claude lists what it sees, I confirm.
+// Wireframe C: describe what I ate or add photos of it, Claude lists the foods
+// with portions, I confirm. A description wins when both are given.
 export function PhotoLog({ readAction, logAction, meal, date }: {
   readAction: (prev: PhotoState, fd: FormData) => Promise<PhotoState>;
   logAction: (fd: FormData) => Promise<void>;
   meal: string;
   date: string;
 }) {
-  const [state, formAction] = useActionState(readAction, { items: [], note: null, photoPath: null, error: null });
-  const [preview, setPreview] = useState<string | null>(null);
-  const [file, setFile] = useState<File | null>(null);
+  const [state, formAction] = useActionState(readAction, { items: [], note: null, error: null, readId: null });
+  const [preview, setPreview] = useState<string[]>([]);
+  const [files, setFiles] = useState<File[]>([]);
+  const [text, setText] = useState('');
 
   return (
     <div className="space-y-3">
       <form
         action={async (fd) => {
-          if (file) fd.set('photo', file);
+          fd.delete('photo');
+          files.forEach((f) => fd.append('photo', f));
           await formAction(fd);
         }}
         className="life-card life-nut-photo"
       >
+        <label className="life-nut-describe">
+          Describe what you ate
+          <textarea name="description" rows={4} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)}
+            placeholder="½ sandwich on white bread, 3 slices of salami, 1 slice American and 1 slice Edam cheese, a thin spread of mayo and mustard" />
+        </label>
+        <p className="life-nut-or">or</p>
         <label className="life-nut-photo-pick">
-          {/* A local blob preview, not a served image. */}
+          {/* Local blob previews, not served images. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {preview ? <img src={preview} alt="The meal photo" /> : <span>📷 Take or choose a photo</span>}
-          <input type="file" name="photo" accept="image/*" capture="environment"
+          {preview.length ? preview.map((u, k) => <img key={u} src={u} alt={`Meal photo ${k + 1}`} />) : <span>📷 Take or choose photos (up to 10)</span>}
+          <input type="file" name="photo" accept="image/*" multiple
             onChange={async (e) => {
-              const f = e.target.files?.[0];
-              if (!f) return;
-              const small = await shrink(f);
-              setFile(small);
-              setPreview(URL.createObjectURL(small));
+              const picked = [...(e.target.files ?? [])].slice(0, 10);
+              if (!picked.length) return;
+              const small = await Promise.all(picked.map(shrink));
+              setFiles(small);
+              setPreview(small.map((f) => URL.createObjectURL(f)));
             }} />
         </label>
-        {file && <ReadButton />}
+        {(text.trim() || files.length > 0) && <ReadButton what={text.trim() ? 'text' : 'photo'} />}
         {state.error && <p className="life-nut-error" role="alert">{state.error}</p>}
       </form>
-      {state.items.length > 0 && <Review key={state.photoPath} state={state} meal={meal} date={date} logAction={logAction} />}
-      {state.photoPath && !state.items.length && !state.error && <p className="life-nut-empty">{state.note ?? 'No food found in that photo.'}</p>}
+      {state.items.length > 0 && <Review key={state.readId} state={state} meal={meal} date={date} logAction={logAction} />}
+      {state.readId && !state.items.length && !state.error && <p className="life-nut-empty">{state.note ?? 'No food found.'}</p>}
     </div>
   );
 }

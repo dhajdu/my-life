@@ -9,11 +9,11 @@ import { C } from "@/ui";
 
 // Each kind's colour, as the web's chips.
 export const KIND_COLOR: Record<Kind, { bg: string; ink: string }> = {
-  coach_session: { bg: "#e3e7f0", ink: C.navy },
-  own_session: { bg: "#e8f0fd", ink: C.blue },
-  tennis: { bg: "#dcfbef", ink: C.mintInk },
-  pickleball: { bg: "#fbe6f1", ink: "#b03571" },
-  other: { bg: "#eef1f6", ink: C.muted },
+  coach_session: { bg: C.raised, ink: C.navy },
+  own_session: { bg: C.blueSoft, ink: C.blue },
+  tennis: { bg: C.mintSoft, ink: C.mintInk },
+  pickleball: { bg: C.magentaSoft, ink: C.magenta },
+  other: { bg: C.raised, ink: C.muted },
 };
 
 export function KindChip({ kind }: { kind: Kind }) {
@@ -33,7 +33,7 @@ export function WorkoutRow({ w, onPress }: { w: Workout; onPress: () => void }) 
   const name = w.kind === "tennis" || w.kind === "pickleball" || workoutName(w) === KIND_LABEL[w.kind] ? null : workoutName(w);
   const meta = workoutMeta(w);
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 52, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: "#eef1f6" }, pressed && { opacity: 0.6 }]}>
+    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 52, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: C.raised }, pressed && { opacity: 0.6 }]}>
       <View style={{ width: 44, alignItems: "center", flexShrink: 0 }}>
         <Text style={{ color: C.muted, fontSize: 11, fontWeight: "600" }}>{formatDate(w.local_date, { weekday: "short" }).toUpperCase()}</Text>
         <Text style={{ color: C.navy, fontSize: 17, fontWeight: "800" }}>{formatDate(w.local_date, { day: "numeric" })}</Text>

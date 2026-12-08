@@ -97,7 +97,7 @@ export default function Inbox() {
             return (
               <Card key={item.id}>
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center", marginBottom: 4 }}>
-                  <Text style={{ backgroundColor: "#e8f0fd", color: C.blue, fontSize: 12, fontWeight: "700", paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: "hidden" }}>{item.kind}</Text>
+                  <Text style={{ backgroundColor: C.blueSoft, color: C.blue, fontSize: 12, fontWeight: "700", paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: "hidden" }}>{item.kind}</Text>
                   {item.confidence !== null ? <Muted>{Math.round(Number(item.confidence) * 100)}% confident</Muted> : null}
                   {item.proposed?.table ? <Muted>{item.proposed.action} {item.proposed.table}</Muted> : null}
                 </View>

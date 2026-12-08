@@ -2,7 +2,7 @@
 import { Chip } from '@/components/life/ui';
 import { CopyCode } from './CopyCode';
 import { daysBetween, fmtDuration, localDateKey, localTime, placeCode } from './format';
-import type { Leg, LegKind } from './types';
+import type { Leg, LegKind, SourceEmail } from './types';
 
 type Item = {
   key: string;
@@ -46,8 +46,7 @@ function buildItems(legs: Leg[]): Item[] {
   return items.sort((a, b) => (a.day === b.day ? a.at - b.at : a.day < b.day ? -1 : 1));
 }
 
-function gmailUrl(leg: Leg): string | null {
-  const s = leg.source;
+export function gmailUrl(s: SourceEmail | null): string | null {
   if (!s || s.sources?.slug !== 'gmail' || !s.external_id) return null;
   return `https://mail.google.com/mail/u/0/#all/${encodeURIComponent(s.external_id)}`;
 }
@@ -88,7 +87,7 @@ function ItemRow({ item, muted, leaveBy }: { item: Item; muted?: boolean; leaveB
   }
 
   const first = variant !== 'checkout';
-  const mail = gmailUrl(leg);
+  const mail = gmailUrl(leg.source);
 
   const minutes = variant === 'move' && leg.ends_at ? (Date.parse(leg.ends_at) - Date.parse(leg.starts_at)) / 60_000 : 0;
   const nights = variant === 'checkin' && leg.ends_at ? daysBetween(item.day, localDateKey(leg.ends_at, endTz)) : 0;

@@ -6,7 +6,9 @@ import { getDailySeries, getMetrics, type Db, type DailyPoint } from './metrics'
 // totals into measurements (kcal_in, protein_g, carbs_g, fat_g), so this file
 // only reads and writes the three tables. Plan: docs/plans/nutrition-tracker.html.
 
-export { MEALS, MEAL_LABEL, isMeal, mealForHour, scale, sum, servingLabel, fmtQty, targetOn, earnBack, budgetOn, rolling, MIN_ADAPTIVE_DAYS, adaptiveEstimate } from './shared/nutrition-math';
+export { MEALS, MEAL_LABEL, isMeal, mealForHour, scale, sum, servingLabel, fmtQty, targetOn, earnBack, budgetOn, rolling, MIN_ADAPTIVE_DAYS, adaptiveEstimate, MACRO_PRESETS, macroGrams, presetOf, macroStatus } from './shared/nutrition-math';
+export { foodIcon, photosOf } from './shared/food-look';
+export type { MacroPreset, MacroKey } from './shared/nutrition-math';
 export type { Meal, Macros, Food, LogRow, Target, Adaptive } from './shared/nutrition-math';
 import { MEALS, scale, sum, type Meal, type Macros, type Food, type LogRow, type Target } from './shared/nutrition-math';
 
@@ -80,6 +82,22 @@ export async function getDay(db: Db, date: string): Promise<Day> {
   const byMeal = Object.fromEntries(MEALS.map((m) => [m, rows.filter((r) => r.meal === m)])) as Record<Meal, LogRow[]>;
   const target = targetRes.data ? toTarget(targetRes.data) : null;
   return { date, rows, byMeal, totals: sum(rows), target };
+}
+
+export async function getLogRange(db: Db, from: string, to: string): Promise<LogRow[]> {
+  const { data, error } = await db.from('food_log').select(LOG_COLUMNS).gte('eaten_on', from).lte('eaten_on', to).order('created_at');
+  if (error) throw new Error(error.message);
+  return (data ?? []).map(toLog);
+}
+
+// Signed URLs (an hour) for the rows' photos, by path. A photo that can't be
+// signed is left out, and its foods show as if they had none.
+export async function signPhotos(db: Db, rows: LogRow[]): Promise<Map<string, string>> {
+  const paths = [...new Set(rows.flatMap((r) => r.photo_path ?? []))];
+  if (!paths.length) return new Map();
+  const { data, error } = await db.storage.from('life-files').createSignedUrls(paths, 3600);
+  if (error) console.error('signPhotos', error.message);
+  return new Map((data ?? []).flatMap((s) => (s.path && s.signedUrl ? [[s.path, s.signedUrl] as [string, string]] : [])));
 }
 
 // Foods I logged most recently, at this meal first, newest first, no repeats.

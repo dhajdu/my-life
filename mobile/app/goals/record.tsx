@@ -57,7 +57,7 @@ export default function Record() {
                 const p = `${year}-${String(i + 1).padStart(2, "0")}`;
                 const r = byPeriod.get(p);
                 const rate = r ? hitRate(r.tally) : null;
-                const bg = p > period ? "transparent" : p === period ? C.blue : rate === null ? "#e6ebf3" : rate >= 0.67 ? C.mintInk : rate >= 0.34 ? "#E8A33D" : C.magenta;
+                const bg = p > period ? "transparent" : p === period ? C.blue : rate === null ? C.raised : rate >= 0.67 ? C.mintInk : rate >= 0.34 ? "#E8A33D" : C.magenta;
                 return (
                   <View key={p} style={{ flex: 1, alignItems: "center", gap: 3 }}>
                     <View style={{ width: "100%", height: 22, borderRadius: 5, backgroundColor: bg, borderWidth: p > period ? 1 : 0, borderColor: C.line }} />
@@ -96,7 +96,7 @@ function TallyBar({ t }: { t: Tally }) {
       {part(t.hit, C.mintInk)}
       {part(t.partial, "#E8A33D")}
       {part(t.missed, C.magenta)}
-      {part(t.open, "#e6ebf3")}
+      {part(t.open, C.raised)}
     </View>
   );
 }

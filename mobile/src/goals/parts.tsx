@@ -6,6 +6,8 @@ import { Stack } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { EditField, Editor } from "@/Editor";
 import { useToast } from "@/toast";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { Backdrop } from "@/neon";
 import { C, s } from "@/ui";
 import { GOAL_WORD, TRACKS, formatValue, goalStatus, renameGoal, setGoalStatus, type GoalRow, type GoalStatus, type Status, type Track } from "@/lib/goals";
 
@@ -123,17 +125,19 @@ export function SetForm({ placeholder, onSet, maxLength = 200 }: { placeholder: 
 }
 
 // A pushed screen: the stack header carries the back button, the page its own title.
-export function Page({ title, eyebrow, sub, refreshing, onRefresh, children }: { title: string; eyebrow?: string; sub?: string; refreshing: boolean; onRefresh: () => void; children: ReactNode }) {
+// `tab`: the page is a tab with no header above it, so it keeps clear of the status bar.
+export function Page({ title, eyebrow, sub, refreshing, onRefresh, children, tab }: { title: string; eyebrow?: string; sub?: string; refreshing: boolean; onRefresh: () => void; children: ReactNode; tab?: boolean }) {
   return (
-    <>
-      <Stack.Screen options={{ title, headerBackTitle: "Back" }} />
-      <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} edges={tab ? ["top"] : []}>
+      <Backdrop />
+      {tab ? null : <Stack.Screen options={{ title, headerBackTitle: "Back" }} />}
+      <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl tintColor={C.mint} refreshing={refreshing} onRefresh={onRefresh} />}>
         {eyebrow ? <Text style={s.sub}>{eyebrow}</Text> : null}
         <Text style={[s.title, { marginBottom: sub ? 2 : 12 }]}>{title}</Text>
         {sub ? <Text style={[st.muted, { marginBottom: 12 }]}>{sub}</Text> : null}
         {children}
       </ScrollView>
-    </>
+    </SafeAreaView>
   );
 }
 
@@ -163,13 +167,13 @@ export function Section({ title, sub, children }: { title: string; sub?: string;
 
 export const st = StyleSheet.create({
   mark: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, alignItems: "center", justifyContent: "center", marginTop: 1 },
-  markText: { color: "#fff", fontSize: 12, fontWeight: "800" },
+  markText: { color: C.onAccent, fontSize: 12, fontWeight: "800" },
   trackHead: { fontSize: 11, fontWeight: "800", letterSpacing: 0.6, marginTop: 6, marginBottom: 2 },
   line: { flexDirection: "row", gap: 10, paddingVertical: 6, alignItems: "flex-start" },
   lineText: { color: C.text, fontSize: 15 },
   meta: { color: C.muted, fontSize: 12, marginTop: 1 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginVertical: 4 },
-  chip: { borderWidth: 1.5, borderColor: C.line, borderRadius: 999, paddingVertical: 8, paddingHorizontal: 12, minHeight: 40, justifyContent: "center", backgroundColor: "#fff" },
+  chip: { borderWidth: 1.5, borderColor: C.line, borderRadius: 999, paddingVertical: 8, paddingHorizontal: 12, minHeight: 40, justifyContent: "center", backgroundColor: C.raised },
   chipOn: { backgroundColor: C.blue, borderColor: C.blue },
   chipText: { color: C.text, fontSize: 13, fontWeight: "600" },
   section: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.line, paddingTop: 10, marginTop: 10 },

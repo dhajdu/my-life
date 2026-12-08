@@ -56,9 +56,11 @@ export default function Scan() {
         onBarcodeScanned={({ data }) => onScan(data)}
       />
       <View style={{ position: "absolute", left: "12%", right: "12%", top: "38%", height: 120, borderWidth: 3, borderColor: C.mint, borderRadius: 12 }} />
-      <View style={{ padding: 16, paddingBottom: 34, backgroundColor: C.navy }}>
+      <View style={{ padding: 16, paddingBottom: 34, backgroundColor: C.deep }}>
         <Text style={{ color: "#fff", textAlign: "center", fontSize: 15 }} numberOfLines={2}>{status}</Text>
       </View>
     </View>
   );
 }
+
+export { ScreenError as ErrorBoundary } from "@/ScreenError";

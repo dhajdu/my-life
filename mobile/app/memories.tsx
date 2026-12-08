@@ -112,7 +112,7 @@ export default function Memories() {
 
 function Photo({ uri, size, onPress }: { uri?: string; size: number; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [{ width: size, height: size, borderRadius: 8, overflow: "hidden", backgroundColor: "#e6ebf3" }, pressed && { opacity: 0.7 }]}>
+    <Pressable onPress={onPress} style={({ pressed }) => [{ width: size, height: size, borderRadius: 8, overflow: "hidden", backgroundColor: C.raised }, pressed && { opacity: 0.7 }]}>
       {uri ? <Image source={{ uri }} style={{ width: size, height: size }} resizeMode="cover" /> : null}
     </Pressable>
   );

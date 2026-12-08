@@ -1154,6 +1154,7 @@
 .life-nut-track i.is-carbs { background: var(--life-mint); }
 .life-nut-track i.is-fat { background: var(--life-warn-bg); }
 .life-nut-track i.is-over { background: var(--life-magenta); }
+.life-nut-track i.is-met { background: var(--life-mint); box-shadow: 0 0 8px var(--life-mint); }
 
 .life-nut-meal { padding: 14px 16px; }
 .life-nut-meal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -1162,8 +1163,9 @@
 .life-main .life-nut-add { font-size: 13px; font-weight: 700; color: var(--life-blue); text-decoration: none; padding: 8px 4px 8px 12px; }
 .life-nut-rows { list-style: none; margin: 8px 0 0; padding: 0; }
 .life-nut-rows > li + li { border-top: 1px solid var(--life-line-soft); }
-.life-nut-row > summary { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; cursor: pointer; list-style: none; font-size: 14px; color: var(--life-ink); }
+.life-nut-row > summary { display: flex; align-items: center; gap: 12px; padding: 8px 0; cursor: pointer; list-style: none; font-size: 14px; color: var(--life-ink); }
 .life-nut-row > summary::-webkit-details-marker { display: none; }
+.life-nut-row-name { flex: 1; min-width: 0; }
 .life-nut-row-name small { color: var(--life-muted); font-weight: 600; }
 .life-nut-row-kcal { color: var(--life-body); font-variant-numeric: tabular-nums; }
 .life-nut-row-edit { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; padding: 0 0 12px; }
@@ -1180,6 +1182,11 @@
 .life-nut-target-form label, .life-nut-new label { display: grid; gap: 4px; font-size: 12px; font-weight: 600; color: var(--life-muted); min-width: 0; }
 .life-nut-target-form small, .life-nut-new small { font-weight: 500; color: var(--life-faint); }
 .life-main .life-nut-target-form input, .life-main .life-nut-new input { width: 100%; min-width: 0; font-size: 16px; }
+.life-nut-inout { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 10px; }
+.life-nut-inout > div { padding: 8px 10px; border-radius: 10px; background: var(--life-bg); }
+.life-nut-inout dt { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--life-muted); }
+.life-nut-inout dd { margin: 2px 0 0; font-size: 20px; font-weight: 700; color: var(--life-ink); font-variant-numeric: tabular-nums; }
+.life-nut-inout dd small { font-size: 12px; font-weight: 500; color: var(--life-muted); }
 .life-nut-note { margin: 8px 0 0; font-size: 12px; color: var(--life-muted); }
 .life-main .life-nut-note a { color: var(--life-blue); font-weight: 600; }
 
@@ -1239,9 +1246,14 @@
 .life-nut-saved > form:first-child { flex: 1; min-width: 0; }
 .life-nut-foods .life-nut-saved-del { width: auto; padding: 0 14px; color: var(--life-faint); border-left: 1px solid var(--life-line-soft); }
 .life-nut-photo { display: grid; gap: 12px; }
-.life-nut-photo-pick { display: grid; place-items: center; min-height: 180px; border: 1.5px dashed var(--life-faint); border-radius: 12px; cursor: pointer; overflow: hidden; font-size: 15px; font-weight: 600; color: var(--life-blue); }
+.life-nut-describe { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: var(--life-muted); }
+.life-main .life-nut-describe textarea { width: 100%; font-size: 16px; line-height: 1.4; resize: vertical; }
+.life-nut-or { margin: 0; text-align: center; font-size: 12px; color: var(--life-faint); }
+.life-nut-photo-pick { display: grid; place-items: center; min-height: 110px; border: 1.5px dashed var(--life-faint); border-radius: 12px; cursor: pointer; overflow: hidden; font-size: 15px; font-weight: 600; color: var(--life-blue); }
 .life-nut-photo-pick input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .life-nut-photo-pick img { width: 100%; max-height: 360px; object-fit: cover; display: block; }
+.life-nut-photo-pick:has(img + img) { grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.life-nut-photo-pick img + img, .life-nut-photo-pick img:has(+ img) { aspect-ratio: 1; }
 .life-nut-error { margin: 0; font-size: 13px; color: var(--life-pink-ink); }
 .life-nut-review { display: grid; gap: 10px; }
 .life-nut-guesses { list-style: none; margin: 0; padding: 0; }
@@ -1252,7 +1264,50 @@
 .life-nut-guess-main input { width: 20px; height: 20px; flex-shrink: 0; }
 .life-nut-guess-main .life-nut-food-name { flex: 1; }
 .life-nut-guess-edit { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0 0 30px; font-size: 13px; font-weight: 600; color: var(--life-muted); }
-.life-nut-cam { margin-right: 6px; }
+.life-nut-thumb { flex: none; width: 36px; height: 36px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: var(--life-bg); font-size: 18px; }
+.life-nut-thumb img { width: 100%; height: 100%; object-fit: cover; }
+/* Meal photos: the banner on a meal card, the week's tiles, and the viewer. */
+.life-nut-banner { position: relative; display: grid; gap: 3px; height: 300px; margin: -14px -16px 8px; border-radius: 11px 11px 0 0; overflow: hidden; }
+.life-nut-banner.is-2 { grid-template-columns: 1fr 1fr; }
+.life-nut-banner.is-3 { grid-template: 1fr 1fr / 1.7fr 1fr; }
+.life-nut-banner.is-4 { grid-template: 1fr 1fr / 1fr 1fr; }
+.life-nut-banner.is-5 { grid-template: 1fr 1fr / 2fr 1fr 1fr; }
+.life-nut-banner.is-3 button:first-child, .life-nut-banner.is-5 button:first-child { grid-row: 1 / 3; }
+.life-nut-banner button, .life-nut-tiles button { position: relative; min-width: 0; min-height: 0; padding: 0; border: 0; background: var(--life-line); overflow: hidden; cursor: pointer; }
+.life-nut-banner button:focus-visible, .life-nut-tiles button:focus-visible { outline: 3px solid var(--life-blue); outline-offset: -3px; }
+.life-nut-banner img, .life-nut-tiles img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.4s ease; }
+.life-nut-banner button:hover img, .life-nut-tiles button:hover img { transform: scale(1.04); }
+.life-nut-more { position: absolute; inset: 0; display: grid; place-items: center; background: var(--life-scrim); color: #fff; font-size: 22px; font-weight: 700; }
+.life-nut-banner-text { position: absolute; inset: auto 0 0; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; padding: 70px 16px 12px; color: #fff; background: linear-gradient(transparent, rgba(4, 16, 45, 0.82)); pointer-events: none; }
+.life-nut-banner-text h2 { margin: 0; font-size: 24px; line-height: 1.1; font-weight: 700; color: #fff; }
+.life-nut-banner-text span { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.life-main .life-nut-banner ~ .life-nut-add { display: inline-block; padding-left: 0; }
+.life-nut-plates { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 14px; padding: 12px 0; border-top: 1px solid var(--life-line-soft); }
+.life-main .life-nut-plates > a { display: grid; align-content: start; color: var(--life-ink); font-size: 14px; text-decoration: none; }
+.life-nut-plates > a span { font-size: 12px; color: var(--life-muted); font-variant-numeric: tabular-nums; }
+.life-nut-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.life-nut-tiles > * { aspect-ratio: 1; border-radius: 10px; }
+.life-nut-tile { display: grid; place-items: center; background: var(--life-bg); font-size: 30px; }
+.life-nut-viewer { width: min(520px, 100vw); max-width: 100vw; max-height: 100dvh; margin: auto; padding: 0; border: 0; border-radius: 18px; overflow: auto; background: var(--life-navy); color: #fff; }
+.life-nut-viewer::backdrop { background: rgba(4, 16, 45, 0.82); }
+.life-nut-viewer > img { display: block; width: 100%; height: 66dvh; object-fit: contain; background: #000; }
+.life-nut-viewer-text { padding: 14px 18px 18px; }
+.life-nut-viewer-text h3 { margin: 0 0 6px; font-size: 17px; font-weight: 700; color: #fff; }
+.life-nut-viewer-text ul { list-style: none; margin: 0; padding: 0; }
+.life-nut-viewer-text li { display: flex; justify-content: space-between; gap: 14px; padding: 6px 0; font-size: 14px; border-top: 1px solid var(--life-on-dark-line); }
+.life-nut-viewer-text li span:last-child { white-space: nowrap; color: var(--life-sidebar-ink); font-variant-numeric: tabular-nums; }
+.life-nut-viewer-x, .life-nut-viewer-nav { position: absolute; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(4, 16, 45, 0.6); color: #fff; font-size: 24px; line-height: 1; cursor: pointer; }
+.life-nut-viewer-x { top: 12px; right: 12px; }
+.life-nut-viewer-nav { top: calc(33dvh - 22px); }
+.life-nut-viewer-nav.is-prev { left: 12px; }
+.life-nut-viewer-nav.is-next { right: 12px; }
+@media (max-width: 640px) {
+  .life-nut-banner { height: 250px; }
+  .life-nut-plates { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .life-main .life-nut-plates > a { display: flex; justify-content: space-between; align-items: baseline; }
+  .life-nut-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) { .life-nut-banner img, .life-nut-tiles img { transition: none; } }
 .life-nut-saved > form:last-child { display: flex; }
 
 /* Nutrition, phase 3: week, trend, Health card */
@@ -1272,6 +1327,11 @@
 .life-nut-legend i.is-budget { background: none; border-top: 2px dashed var(--life-navy); height: 0; }
 .life-nut-insight { margin: 0; font-size: 15px; line-height: 1.5; color: var(--life-body); }
 .life-nut-insight b { color: var(--life-ink); }
+.life-nut-presets { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.life-nut-preset { display: grid; gap: 2px; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--life-line, rgba(0,0,0,0.12)); background: transparent; color: var(--life-ink); cursor: pointer; font: inherit; }
+.life-nut-preset small { font-size: 11px; color: var(--life-muted); font-weight: 500; }
+.life-nut-preset.is-on { border-color: var(--life-mint); box-shadow: 0 0 0 2px var(--life-mint) inset; }
+@media (max-width: 640px) { .life-nut-presets { grid-template-columns: 1fr; } }
 .life-nut-check { grid-column: 1 / -1; display: flex !important; align-items: center; gap: 8px; font-size: 13px !important; color: var(--life-ink) !important; }
 .life-main .life-nut-target-form .life-nut-check input { width: 18px; height: 18px; }
 .life-nut-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; text-decoration: none; }

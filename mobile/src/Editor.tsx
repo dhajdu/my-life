@@ -48,7 +48,7 @@ export function Editor({ visible, title, value, placeholder, maxLength, multilin
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onCancel}>
       <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} edges={["bottom"]}>
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 0.5, borderBottomColor: C.line, backgroundColor: "#fff" }}>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 0.5, borderBottomColor: C.line, backgroundColor: C.raised }}>
             <Pressable onPress={onCancel} hitSlop={10}><Text style={{ color: C.blue, fontSize: 17 }}>Cancel</Text></Pressable>
             <Text style={{ color: C.navy, fontSize: 17, fontWeight: "700", flex: 1, textAlign: "center", marginHorizontal: 8 }} numberOfLines={1}>{title}</Text>
             <Pressable onPress={save} disabled={busy} hitSlop={10}><Text style={{ color: busy ? C.muted : C.blue, fontSize: 17, fontWeight: "700" }}>{busy ? "Saving…" : saveLabel}</Text></Pressable>
@@ -87,7 +87,7 @@ export function EditField({ label, value, placeholder, maxLength, multiline = tr
         onPress={() => setOpen(true)}
         accessibilityRole="button"
         accessibilityLabel={`Edit ${label ?? placeholder}`}
-        style={({ pressed }) => [{ flexDirection: "row", alignItems: "flex-start", gap: 8, borderWidth: 1.5, borderColor: empty ? C.line : "#c9d6ea", borderStyle: empty ? "dashed" : "solid", borderRadius: 12, paddingHorizontal: 12, paddingVertical: 11, backgroundColor: "#fff", minHeight: 22 * minLines + 22, marginVertical: 4 }, pressed && { backgroundColor: "#f0f5fd" }]}
+        style={({ pressed }) => [{ flexDirection: "row", alignItems: "flex-start", gap: 8, borderWidth: 1.5, borderColor: empty ? C.line : C.line2, borderStyle: empty ? "dashed" : "solid", borderRadius: 12, paddingHorizontal: 12, paddingVertical: 11, backgroundColor: C.raised, minHeight: 22 * minLines + 22, marginVertical: 4 }, pressed && { backgroundColor: C.raised }]}
       >
         <Text style={{ flex: 1, color: empty ? C.muted : C.text, fontSize: 16, lineHeight: 22 }}>{empty ? placeholder : value}</Text>
         <Ionicons name={empty ? "add" : "create-outline"} size={18} color={empty ? C.blue : C.muted} style={{ marginTop: 2 }} />

@@ -9,7 +9,7 @@ import { lifeAdmin } from './supabase-admin';
 
 const PROVIDER = 'whoop';
 const API = 'https://api.prod.whoop.com';
-const SCOPES = 'read:recovery read:cycles read:sleep read:profile offline';
+const SCOPES = 'read:recovery read:cycles read:sleep read:workout read:profile offline';
 // Whoop sits behind Cloudflare, which turns away Node's default User-Agent (403, error 1010).
 const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
@@ -134,7 +134,8 @@ async function accessToken(ownerId: string) {
   return t.access_token;
 }
 
-type Cycle = { id: number; score?: { strain?: number | null; kilojoule?: number | null } | null };
+type Cycle = { id: number; start?: string; end?: string | null; score?: { strain?: number | null; kilojoule?: number | null } | null };
+type Workout = { start?: string; score_state?: string; score?: { kilojoule?: number | null } | null };
 type Recovery = {
   cycle_id: number;
   score_state?: string;
@@ -169,8 +170,9 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 
 // One row of metric values per day. As in the CSV importer, a cycle is dated
 // by its wake-up day, so last night's sleep and recovery land on the day they
-// describe; a cycle with no main sleep yet is skipped.
-export function whoopDays(cycles: Cycle[], recoveries: Recovery[], sleeps: Sleep[]) {
+// describe; a cycle with no main sleep yet is skipped. Workouts count toward
+// the cycle they started in (whoop_workout_kcal, for nutrition earn-back).
+export function whoopDays(cycles: Cycle[], recoveries: Recovery[], sleeps: Sleep[], workouts?: Workout[]) {
   const recoveryOf = new Map(recoveries.map((r) => [r.cycle_id, r]));
   const days = new Map<string, Record<string, number>>();
   for (const cycle of cycles) {
@@ -201,6 +203,13 @@ export function whoopDays(cycles: Cycle[], recoveries: Recovery[], sleeps: Sleep
     set('whoop_strain', cycle.score?.strain);
     const kj = cycle.score?.kilojoule;
     set('whoop_kcal', typeof kj === 'number' ? kj / 4.184 : null);
+    if (workouts && cycle.start) {
+      const from = Date.parse(cycle.start);
+      const to = cycle.end ? Date.parse(cycle.end) : Infinity;
+      const mine = workouts.filter((w) => w.score_state === 'SCORED' && w.start && Date.parse(w.start) >= from && Date.parse(w.start) < to);
+      // 0 on a day with no workouts, so earn-back shows +0 rather than nothing.
+      set('whoop_workout_kcal', mine.reduce((sum, w) => sum + (w.score?.kilojoule ?? 0), 0) / 4.184);
+    }
     if (Object.keys(values).length) days.set(day, values);
   }
   return days;
@@ -209,13 +218,17 @@ export function whoopDays(cycles: Cycle[], recoveries: Recovery[], sleeps: Sleep
 // Pulls the last `lookbackDays` from Whoop and upserts them. Idempotent.
 export async function syncWhoop(ownerId: string, lookbackDays: number) {
   const token = await accessToken(ownerId);
+  // Connections made before workouts were added lack read:workout until
+  // reconnected; they keep syncing everything else.
+  const canWorkouts = ((await whoopConnection(ownerId))?.scope ?? '').split(' ').includes('read:workout');
   const start = new Date(Date.now() - lookbackDays * 86_400_000).toISOString();
-  const [cycles, recoveries, sleeps] = await Promise.all([
+  const [cycles, recoveries, sleeps, workouts] = await Promise.all([
     whoopList<Cycle>(token, '/developer/v2/cycle', start),
     whoopList<Recovery>(token, '/developer/v2/recovery', start),
     whoopList<Sleep>(token, '/developer/v2/activity/sleep', start),
+    canWorkouts ? whoopList<Workout>(token, '/developer/v2/activity/workout', start) : Promise.resolve(null),
   ]);
-  const days = whoopDays(cycles, recoveries, sleeps);
+  const days = whoopDays(cycles, recoveries, sleeps, workouts ?? undefined);
   if (!days.size) return { days: 0, measurements: 0 };
 
   const { data: source, error: sErr } = await lifeAdmin.from('sources').select('id').eq('slug', 'whoop').single();

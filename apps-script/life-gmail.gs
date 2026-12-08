@@ -1,7 +1,7 @@
 /**
  * /life Gmail sweep. Runs in the owner's Gmail account as a standalone Apps Script.
  *
- * sweep()    hourly: travel emails from the last 2 days -> POST /api/life/ingest
+ * sweep()    hourly: travel, visa and arrival card emails from the last 2 days -> POST /api/life/ingest
  * backfill() every 10 minutes until done: the same query in monthly windows
  *            from 2006-01, cursor in Script Properties, stops itself after 5 min
  * setup()    run once by hand: creates the label and both triggers
@@ -12,8 +12,16 @@
 
 var LABEL = 'life/ingested';
 var TRAVEL_QUERY =
-  '(category:travel OR subject:(itinerary OR "booking confirmation" OR "e-ticket" OR reservation OR "your trip" OR "check-in" OR cancelled OR "schedule change"))';
+  '(category:travel OR subject:(itinerary OR "booking confirmation" OR "e-ticket" OR reservation OR "your trip" OR "check-in" OR cancelled OR "schedule change"' +
+  ' OR evisa OR "e-visa" OR "arrival card" OR "visitor pass")' +
+  ' OR from:(evisa.gov.kh OR arrival.gov.kh OR immigration.go.th OR ica.gov.sg OR imi.gov.my OR etravel.gov.ph))';
+// Visa and arrival card emails, whose PDFs go along. Same test as isEntryEmail()
+// in src/lib/life/extract/entry-docs.ts.
+var ENTRY_SENDER = /@([\w-]+\.)*(evisa\.gov\.kh|arrival\.gov\.kh|immigration\.go\.th|ica\.gov\.sg|imi\.gov\.my|etravel\.gov\.ph)\b/i;
+var ENTRY_SUBJECT = /\be-?visa\b|\barrival card\b|\bvisitor pass\b/i;
+var MAX_PDFS = 3;
 var BATCH = 5; // small batches keep each request well inside the server's time limit
+var MAX_BATCH_CHARS = 4000000; // the server refuses requests over 4.5 MB
 var MAX_BODY = 100000;
 var BACKFILL_START = '2006-01';
 var BACKFILL_BUDGET_MS = 5 * 60 * 1000;
@@ -28,6 +36,41 @@ function label_() {
   return GmailApp.getUserLabelByName(LABEL) || GmailApp.createLabel(LABEL);
 }
 
+// Base64 PDFs of a visa or arrival card email. Some senders label them
+// application/octet-stream or send them inline (Thailand does both), so this
+// looks at every attachment's content, not its type.
+function pdfs_(m) {
+  if (!ENTRY_SENDER.test(m.getFrom()) && !ENTRY_SUBJECT.test(m.getSubject())) return [];
+  var out = [];
+  var room = MAX_BATCH_CHARS - 2 * MAX_BODY;
+  m.getAttachments().forEach(function (a) {
+    if (out.length >= MAX_PDFS || a.getSize() * 1.4 > room) return;
+    var data = Utilities.base64Encode(a.getBytes());
+    if (data.indexOf('JVBERi') !== 0) return; // "%PDF-"
+    out.push(data);
+    room -= data.length;
+  });
+  return out;
+}
+
+// Groups items by count and by size, so a PDF never pushes a request over the limit.
+function batches_(items) {
+  var out = [];
+  var size = 0;
+  items.forEach(function (item) {
+    var n = JSON.stringify(item).length;
+    var last = out[out.length - 1];
+    if (!last || last.length >= BATCH || size + n > MAX_BATCH_CHARS) {
+      out.push([item]);
+      size = n;
+    } else {
+      last.push(item);
+      size += n;
+    }
+  });
+  return out;
+}
+
 function toItem_(m) {
   var body = m.getPlainBody() || '';
   return {
@@ -35,6 +78,7 @@ function toItem_(m) {
     external_id: m.getId(),
     received_at: m.getDate().toISOString(),
     payload: { from: m.getFrom(), subject: m.getSubject(), body_text: body.length > MAX_BODY ? body.slice(0, MAX_BODY) : body },
+    pdfs: pdfs_(m),
   };
 }
 
@@ -46,8 +90,9 @@ function post_(items) {
   var url = props_().getProperty('LIFE_URL');
   if (!url) throw new Error('Set the LIFE_URL script property, e.g. https://<your site>/api/life/ingest');
   var ok = {};
-  for (var i = 0; i < items.length; i += BATCH) {
-    var batch = items.slice(i, i + BATCH);
+  var batches = batches_(items);
+  for (var i = 0; i < batches.length; i++) {
+    var batch = batches[i];
     var res = UrlFetchApp.fetch(url, {
       method: 'post',
       contentType: 'application/json',

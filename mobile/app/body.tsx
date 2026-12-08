@@ -42,7 +42,7 @@ export default function Body() {
         <Entry slug={SLUG.weight} unit="kg" placeholder="Today's weight" onSaved={load} />
       </Card>
       <Card title="Sleep" right={<Text style={{ color: C.muted }}>7-day avg {fmt(avg((m[SLUG.sleep] ?? []).slice(-7)), 1)} h</Text>}>
-        <Bars points={m[SLUG.sleep] ?? []} color={C.navy} />
+        <Bars points={m[SLUG.sleep] ?? []} color={C.violet} />
       </Card>
       <Card>
         <Row label="Medical: bloodwork and the record" onPress={() => router.push("/health/medical")} />

@@ -8,6 +8,9 @@ import { getPins, setPin } from "@/lib/pins";
 import { supabase } from "@/auth/supabase";
 import { useToast } from "@/toast";
 import { C, Card, Muted, Screen } from "@/ui";
+import { glow, N } from "@/neon";
+
+const TILE = [N.mint, N.magenta, N.blue, N.yellow, N.violet];
 
 type Item = { key: string; title: string; path: string; icon: string; href?: string; group?: string };
 
@@ -51,13 +54,13 @@ export default function More() {
     return (
       <View key={it.key} style={{ flexDirection: "row", alignItems: "center", borderBottomWidth: line ? 0.5 : 0, borderBottomColor: C.line }}>
         <Pressable onPress={() => open(it.path)} style={({ pressed }) => [{ flex: 1, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 11 }, pressed && { opacity: 0.5 }]}>
-          <Ionicons name={it.icon as keyof typeof Ionicons.glyphMap} size={20} color={C.blue} />
+          <Ionicons name={it.icon as keyof typeof Ionicons.glyphMap} size={20} color={N.violet} />
           <Text style={{ flex: 1, color: C.text, fontSize: 16 }}>{it.title}</Text>
           {hint ? <Text style={{ color: C.muted, fontSize: 13 }}>{hint}</Text> : null}
         </Pressable>
         {it.href ? (
           <Pressable onPress={() => toggle(it)} hitSlop={8} accessibilityRole="button" accessibilityLabel={pinned ? `Unpin ${it.title}` : `Pin ${it.title}`} style={{ paddingLeft: 12, paddingVertical: 11 }}>
-            <Ionicons name={pinned ? "star" : "star-outline"} size={18} color={pinned ? "#e0a400" : C.line} />
+            <Ionicons name={pinned ? "star" : "star-outline"} size={18} color={pinned ? C.yellow : C.line2} />
           </Pressable>
         ) : null}
       </View>
@@ -72,8 +75,8 @@ export default function More() {
 
   return (
     <Screen title="More" sub="All of My Life">
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: C.card, borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 12, marginBottom: 12 }}>
-        <Ionicons name="search" size={18} color={C.muted} />
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: N.raised, borderWidth: 1, borderColor: "rgba(181,123,255,0.5)", borderRadius: 16, paddingHorizontal: 14, marginBottom: 14, ...glow(N.violet, 12, 0.35) }}>
+        <Ionicons name="search" size={18} color={N.violet} />
         <TextInput
           value={q}
           onChangeText={setQ}
@@ -98,9 +101,24 @@ export default function More() {
         </Card>
       ) : (
         <>
-          <Card title="Pinned">
-            {pinned.length ? pinned.map((it, i, all) => row(it, i < all.length - 1)) : <Muted>Tap a star to keep a page here and in the web sidebar.</Muted>}
-          </Card>
+          <Text style={{ color: C.navy, fontSize: 17, fontWeight: "800", marginBottom: 10 }}>Pinned</Text>
+          {pinned.length ? (
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, marginBottom: 16 }}>
+              {pinned.map((it, i) => {
+                const c = TILE[i % TILE.length];
+                return (
+                  <Pressable key={it.key} onPress={() => open(it.path)} onLongPress={() => toggle(it)} style={({ pressed }) => [{ width: "31%", aspectRatio: 1, borderRadius: 20, padding: 12, justifyContent: "space-between", backgroundColor: N.glass, borderWidth: 1, borderColor: c, ...glow(c, 12, 0.45) }, pressed && { transform: [{ scale: 0.96 }] }]}>
+                    <View style={{ width: 36, height: 36, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: c }}>
+                      <Ionicons name={it.icon as keyof typeof Ionicons.glyphMap} size={20} color={N.onAccent} />
+                    </View>
+                    <Text style={{ color: C.navy, fontWeight: "700", fontSize: 13 }} numberOfLines={2}>{it.title}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : (
+            <Card><Muted>Tap a star to keep a page here and in the web sidebar.</Muted></Card>
+          )}
           {GROUPS.map((g) => (
             <Card key={g} title={g}>
               {SECTIONS.filter((x) => x.group === g).map((it, i, all) => row(it, i < all.length - 1))}
@@ -114,3 +132,5 @@ export default function More() {
     </Screen>
   );
 }
+
+export { ScreenError as ErrorBoundary } from "@/ScreenError";

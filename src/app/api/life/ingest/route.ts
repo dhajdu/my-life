@@ -2,6 +2,8 @@ import { hasSecret } from '@/lib/life/auth';
 import { getOwnerId, lifeAdmin, startRun } from '@/lib/life/supabase-admin';
 import { extractTravel, type EmailPayload } from '@/lib/life/extract/travel';
 import { applyTravel, markProcessed, type ApplyResult } from '@/lib/life/extract/apply-travel';
+import { applyEntryDocs } from '@/lib/life/extract/apply-entry-docs';
+import { isEntryEmail } from '@/lib/life/extract/entry-docs';
 import { rebuildTrips } from '@/lib/life/trips';
 
 // W1 -> W3: Apps Script POSTs Gmail messages here (single item or a batch of up to 25).
@@ -11,12 +13,16 @@ export const maxDuration = 300;
 
 const MAX_BATCH = 25;
 const CONCURRENCY = 5;
+const MAX_PDFS = 3;
+const PDF_BASE64 = 'JVBERi'; // "%PDF-"
 
 interface IngestItem {
   source: string;
   external_id: string;
   received_at?: string;
   payload: EmailPayload;
+  // Base64 PDFs, sent only with visa and arrival card emails. Never stored in source_items.
+  pdfs?: string[];
 }
 
 type ItemResult =
@@ -33,6 +39,8 @@ function validItem(x: unknown): x is IngestItem {
     typeof i.source === 'string' &&
     typeof i.external_id === 'string' &&
     i.external_id.length > 0 &&
+    (i.pdfs === undefined ||
+      (Array.isArray(i.pdfs) && i.pdfs.length <= MAX_PDFS && i.pdfs.every((d) => typeof d === 'string' && d.startsWith(PDF_BASE64)))) &&
     !!p &&
     typeof p === 'object' &&
     (i.source !== 'gmail' || (typeof p.subject === 'string' && typeof p.body_text === 'string'))
@@ -83,6 +91,8 @@ export async function POST(request: Request) {
 
   const finish = await startRun('gmail_ingest', slugs.length === 1 ? slugs[0] : undefined);
   let legsChanged = false;
+  // An application and its approval can share a batch, so these are applied one at a time.
+  let entryDocs: Promise<unknown> = Promise.resolve();
 
   const results = await mapLimit(items, CONCURRENCY, async (item): Promise<ItemResult> => {
     const receivedAt = item.received_at && !Number.isNaN(Date.parse(item.received_at)) ? item.received_at : new Date().toISOString();
@@ -106,20 +116,27 @@ export async function POST(request: Request) {
       if (!itemId) {
         const { data: existing, error: exErr } = await lifeAdmin
           .from('source_items')
-          .select('id,processed_at')
+          .select('id,processed_at,extraction')
           .eq('source_id', sourceId.get(item.source))
           .eq('external_id', item.external_id)
           .single();
         if (exErr) throw new Error(exErr.message);
-        if (existing.processed_at) return { external_id: item.external_id, status: 'duplicate' };
+        // Emails read before entry documents existed have no `documents` key: read those once more.
+        const unread = existing.extraction && !('documents' in existing.extraction) && isEntryEmail(item.payload.from ?? '', item.payload.subject ?? '');
+        if (existing.processed_at && !unread) return { external_id: item.external_id, status: 'duplicate' };
         itemId = existing.id as string; // stored before but extraction failed: retry it
       }
 
       if (item.source !== 'gmail') return { external_id: item.external_id, status: 'stored' };
 
       try {
-        const extraction = await extractTravel(item.payload, receivedAt);
+        const extraction = await extractTravel(item.payload, receivedAt, item.pdfs);
         const result = await applyTravel(lifeAdmin, ownerId, itemId, extraction, 'gmail');
+        const apply = entryDocs.then(() => applyEntryDocs(lifeAdmin, ownerId, itemId, extraction.documents ?? [], receivedAt, item.pdfs ?? []));
+        entryDocs = apply.catch(() => {});
+        const docs = await apply;
+        result.written += docs.written;
+        result.queued += docs.queued;
         await markProcessed(lifeAdmin, itemId, { ...extraction, result });
         if (result.legsChanged) legsChanged = true;
         return { external_id: item.external_id, status: 'processed', kind: extraction.kind, result };

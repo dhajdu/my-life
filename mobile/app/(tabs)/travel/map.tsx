@@ -7,7 +7,7 @@ import { C, Card, Err, Loading, Screen } from "@/ui";
 import { fetchAll, loadHome } from "@/travel/data";
 import { isCurrent, isHome, km, todayKey, type LatLng } from "@/travel/format";
 import { Empty, TravelTabs } from "@/travel/ui";
-import { TRAVEL_HEADER, useLoad } from "@/travel/views";
+import { TRAVEL_TAB, useLoad } from "@/travel/views";
 import type { Place } from "@/travel/types";
 
 type Ref = { trip_id: string | null; kind: string; starts_at: string; origin_place_id: string | null; destination_place_id: string | null };
@@ -109,7 +109,7 @@ export default function TravelMapScreen() {
 
   return (
     <Screen title="Travel" sub="Everywhere you have been" refreshing={refreshing} onRefresh={refresh}>
-      <Stack.Screen options={TRAVEL_HEADER} />
+      <Stack.Screen options={TRAVEL_TAB} />
       <TravelTabs active="map" hasCurrent={!!data?.hasCurrent} />
       {error ? <Err msg={error} /> : null}
       {!data ? (
@@ -214,7 +214,7 @@ const s = StyleSheet.create({
   stat: { color: C.text, fontSize: 14, marginBottom: 8 },
   b: { fontWeight: "800", color: C.navy },
   seg: { gap: 6, paddingBottom: 10 },
-  segBtn: { borderWidth: 1, borderColor: C.line, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, backgroundColor: "#fff" },
+  segBtn: { borderWidth: 1, borderColor: C.line, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, backgroundColor: C.raised },
   segOn: { backgroundColor: C.blue, borderColor: C.blue },
   segText: { color: C.navy, fontWeight: "700", fontSize: 13 },
   mapWrap: { borderRadius: 14, overflow: "hidden", borderWidth: 1, borderColor: C.line },

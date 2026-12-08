@@ -50,7 +50,7 @@ The review job's hour is set in `vercel.json` in UTC. If the 1st of the month in
 
 ## Accounts and keys
 
-Keep the logins for GitHub, Supabase, Vercel and Anthropic in your password manager, with two-factor sign-in on. Keep the database password there too.
+Keep the logins for GitHub, Supabase and Vercel in your password manager, with two-factor sign-in on. Keep the database password there too.
 
 To rotate the machine secrets (`CRON_SECRET`, `LIFE_INGEST_SECRET`, `LIFE_GMAIL_INGEST_SECRET`, `LIFE_ASSISTANT_TOKEN`), generate new values with `openssl rand -hex 32`, update `.env.local` and Vercel, redeploy, then update the places that send them: the Apps Script property and Health Auto Export header. **Ask the agent:** "Rotate my My Life secrets and tell me where to paste the new ones."
 
@@ -95,8 +95,8 @@ Vercel keeps every deployment. In the Vercel dashboard, Deployments, open the la
 - Only your email can sign up, enforced in the database. Every other address is refused.
 - Row-level security is on for every table. The app's server code uses the secret key and checks that the caller is you on every page and action.
 - Ask and the MCP assistant run as restricted database roles. Neither can read your logins inventory, addresses or OAuth tokens.
-- Nothing is shared with anyone. Claude sees the text the AI features send it (questions, the month's material, booking emails) and nothing else.
-- The app never stores passwords or card numbers. The Accounts page is an inventory, not a vault.
+- Nothing is shared with anyone. Claude sees what the AI features send it, through Vercel AI Gateway (questions and the data that answers them, the month's material, booking, visa and arrival card emails with their PDFs, meal photos and descriptions) and nothing else.
+- Passwords saved on the Accounts page are encrypted in Supabase Vault and decrypted only when you, signed in, tap the eye or copy one. Anyone with your Supabase dashboard or secret key could read them, so protect both, or leave the password empty and keep it in your password manager. Full card numbers are refused.
 
 ---
 
@@ -106,7 +106,7 @@ Vercel keeps every deployment. In the Vercel dashboard, Deployments, open the la
 |---|---|
 | Supabase | Free, or about US$25 on Pro |
 | Vercel | Free for personal use, US$20 on Pro |
-| Anthropic | A few dollars, depending on how much you use Ask |
+| Claude (Vercel AI Gateway) | A few dollars, depending on how much you use Ask |
 | Whoop, Google | Free |
 
 ---

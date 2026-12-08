@@ -96,7 +96,7 @@ export default async function AddFoodPage({ searchParams }: { searchParams: Prom
         {date !== today && <input type="hidden" name="date" value={date} />}
         <input type="search" name="q" defaultValue={q} placeholder="Search foods…" aria-label="Search foods" autoComplete="off" enterKeyHint="search" />
         <button type="submit" className="life-btn">Search</button>
-        <Link href={`${BASE}/photo?meal=${meal}${date === today ? '' : `&date=${date}`}`} className="life-btn" aria-label="Log from a photo">📷</Link>
+        <Link href={`${BASE}/photo?meal=${meal}${date === today ? '' : `&date=${date}`}`} className="life-btn" aria-label="Describe what I ate or log from a photo">✍️ 📷</Link>
       </form>
 
       {q ? (

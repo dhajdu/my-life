@@ -1,13 +1,14 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Alert, Linking, Pressable, ScrollView, Switch, Text, View } from "react-native";
+import * as Clipboard from "expo-clipboard";
 import { Ionicons } from "@expo/vector-icons";
 import { formatDate } from "@shared/format";
 import { today } from "@/lib/dates";
 import {
-  cardExpired, deleteLogin, loadLogins, LOGIN_CATEGORIES, LOGIN_STATUS_LABEL, LOGIN_STATUSES, loginForm, needsWork, saveLogin,
+  cardExpired, deleteLogin, loadLogins, noPassword, revealPassword, LOGIN_CATEGORIES, LOGIN_STATUS_LABEL, LOGIN_STATUSES, loginForm, needsWork, saveLogin,
   type Login, type LoginForm, type LoginStatus,
 } from "@/lib/settings";
-import { b, Chip, errText, Field, Input, Line, Masked, Page, Select, useLoad, type Tone } from "@/business/ui";
+import { b, Chip, errText, Field, Input, Line, Page, Select, useLoad, type Tone } from "@/business/ui";
 import { useToast } from "@/toast";
 import { Button, C, Card, Err, Loading, Muted, Segmented } from "@/ui";
 
@@ -18,14 +19,14 @@ const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 function rowChip(l: Login, day: string): { label: string; tone: Tone } | null {
   if (l.status !== "active") return { label: LOGIN_STATUS_LABEL[l.status], tone: l.status === "closed" ? "gray" : "magenta" };
   if (cardExpired(l, day)) return { label: "Card expired", tone: "magenta" };
-  if (!l.vault_ref) return { label: "Not in vault", tone: "blue" };
+  if (noPassword(l)) return { label: "No password", tone: "blue" };
   if (l.has_2fa) return { label: "2FA", tone: "mint" };
   return null;
 }
 
 // Settings › Accounts: every login, who it belongs to and what to do with it.
-// Passwords live in the password manager, never here; card and account numbers
-// are turned away. View, add, edit and delete, as on the web.
+// Passwords are encrypted in Vault and shown only when the eye is tapped;
+// account numbers show as they are. View, add, edit and delete, as on the web.
 export default function Accounts() {
   const { data, error, refreshing, refresh } = useLoad(useCallback(() => loadLogins(), []));
   const toast = useToast();
@@ -44,7 +45,7 @@ export default function Accounts() {
   const todo = all.filter((l) => l.status !== "closed" && needsWork(l, day)).length;
 
   return (
-    <Page title="Accounts" sub="Every login, who it belongs to and what to do with it. Passwords live in the password manager, never here." refreshing={refreshing} onRefresh={refresh}>
+    <Page title="Accounts" sub="Every login, who it belongs to and what to do with it. Passwords are encrypted and shown only when you tap the eye." refreshing={refreshing} onRefresh={refresh}>
       <Segmented<View_> value={view} onChange={setView} options={[{ value: "open", label: "Open" }, { value: "todo", label: todo ? `To do (${todo})` : "To do" }, { value: "closed", label: "Closed" }]} />
       {error ? <Err msg={error} /> : null}
       {!data && !error ? <Loading /> : null}
@@ -65,7 +66,7 @@ export default function Accounts() {
               }}
             />
           ) : (
-            <Muted>Name, owner, login, vault item and card hints. Never a password.</Muted>
+            <Muted>Name, owner, login, password, account number and card hints.</Muted>
           )}
         </Card>
       ) : null}
@@ -89,6 +90,7 @@ export default function Accounts() {
                     <View style={{ paddingVertical: 10 }}>
                       <LoginFields
                         initial={loginForm(l)}
+                        saved={!!l.password_secret}
                         entities={entities}
                         saveLabel="Save"
                         onSave={async (f) => {
@@ -111,8 +113,10 @@ export default function Accounts() {
                       <Line k="Category">{cap(l.category)}</Line>
                       <Line k="Status">{LOGIN_STATUS_LABEL[l.status]}</Line>
                       {l.login ? <Line k="Login"><Text style={{ color: C.text, fontSize: 15 }} selectable>{l.login}</Text></Line> : null}
-                      {l.vault_ref ? <Line k="Vault">{l.vault_ref}</Line> : <Line k="Vault"><Text style={{ color: C.blue, fontSize: 15 }}>Not in vault</Text></Line>}
-                      {l.member_number ? <Line k="Member no."><Masked value={l.member_number} label="member number" /></Line> : null}
+                      {l.password_secret ? <Line k="Password"><SavedPassword id={l.id} /></Line> : null}
+                      {l.vault_ref ? <Line k="Vault">{l.vault_ref}</Line> : null}
+                      {l.account_number ? <Line k="Account no."><Text style={{ color: C.text, fontSize: 15 }} selectable>{l.account_number}</Text></Line> : null}
+                      {l.member_number ? <Line k="Member no."><Text style={{ color: C.text, fontSize: 15 }} selectable>{l.member_number}</Text></Line> : null}
                       {l.card_last4 ? (
                         <Line k="Card">
                           <Text style={{ color: cardExpired(l, day) ? C.magenta : C.text, fontSize: 15 }}>
@@ -141,9 +145,10 @@ export default function Accounts() {
   );
 }
 
-function LoginFields({ initial, entities, saveLabel, onSave, onDelete, onCancel }: { initial: LoginForm; entities: string[]; saveLabel: string; onSave: (f: LoginForm) => Promise<void>; onDelete?: () => void; onCancel?: () => void }) {
+function LoginFields({ initial, entities, saved = false, saveLabel, onSave, onDelete, onCancel }: { initial: LoginForm; saved?: boolean; entities: string[]; saveLabel: string; onSave: (f: LoginForm) => Promise<void>; onDelete?: () => void; onCancel?: () => void }) {
   const [f, setF] = useState(initial);
   const [busy, setBusy] = useState(false);
+  const [showPw, setShowPw] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const set = (patch: Partial<LoginForm>) => setF((cur) => ({ ...cur, ...patch }));
   const save = async () => {
@@ -179,8 +184,25 @@ function LoginFields({ initial, entities, saveLabel, onSave, onDelete, onCancel 
         <Select<LoginStatus> value={f.status} onChange={(status) => set({ status })} title="Status" options={LOGIN_STATUSES.map((s) => ({ value: s, label: LOGIN_STATUS_LABEL[s] }))} />
       </Field>
       <Field label="Login (username or email)"><Input value={f.login} onChangeText={(login) => set({ login })} {...plain} /></Field>
+      <Field label="Password">
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <View style={{ flex: 1 }}>
+            <Input value={f.password} onChangeText={(password) => set({ password })} secureTextEntry={!showPw} placeholder={saved ? "Saved. Type to change it" : ""} textContentType="password" {...plain} />
+          </View>
+          <Pressable onPress={() => setShowPw((v) => !v)} accessibilityLabel={showPw ? "Hide password" : "Show password"} style={{ minHeight: 44, minWidth: 44, alignItems: "center", justifyContent: "center" }}>
+            <Ionicons name={showPw ? "eye-off-outline" : "eye-outline"} size={22} color={C.blue} />
+          </Pressable>
+        </View>
+        {saved ? (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 6 }}>
+            <Text style={{ flex: 1, color: C.muted, fontSize: 14 }}>Remove the saved password</Text>
+            <Switch value={f.clear_password} onValueChange={(clear_password) => set({ clear_password })} />
+          </View>
+        ) : null}
+      </Field>
       <Field label="Password manager item"><Input value={f.vault_ref} onChangeText={(vault_ref) => set({ vault_ref })} placeholder="1Password › Chase AIO" autoComplete="off" /></Field>
       <Field label="Website"><Input value={f.url} onChangeText={(url) => set({ url })} placeholder="https://" keyboardType="url" {...plain} /></Field>
+      <Field label="Account number"><Input value={f.account_number} onChangeText={(account_number) => set({ account_number })} {...plain} /></Field>
       <Field label="Member or loyalty number"><Input value={f.member_number} onChangeText={(member_number) => set({ member_number })} {...plain} /></Field>
       <View style={{ flexDirection: "row", gap: 8 }}>
         <View style={{ flex: 1 }}>
@@ -203,6 +225,51 @@ function LoginFields({ initial, entities, saveLabel, onSave, onDelete, onCancel 
           {onDelete ? <View style={{ flex: 1 }}><Button label="Delete" kind="outline" onPress={onDelete} disabled={busy} /></View> : null}
         </View>
       ) : null}
+    </View>
+  );
+}
+
+// A saved password: dots until the eye is tapped, then fetched from Vault and
+// shown for 30 seconds. Copy works either way.
+function SavedPassword({ id }: { id: string }) {
+  const [pw, setPw] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (pw === null) return;
+    const t = setTimeout(() => setPw(null), 30_000);
+    return () => clearTimeout(t);
+  }, [pw]);
+  const fetchPw = async () => (await revealPassword(id)) ?? "";
+  const toggle = async () => {
+    if (pw !== null) return setPw(null);
+    setBusy(true);
+    try {
+      setPw(await fetchPw());
+    } catch (e) {
+      Alert.alert("Could not show the password", errText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const copy = async () => {
+    try {
+      await Clipboard.setStringAsync(pw ?? (await fetchPw()));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch (e) {
+      Alert.alert("Could not copy the password", errText(e));
+    }
+  };
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+      <Pressable onPress={toggle} disabled={busy} accessibilityLabel={pw !== null ? "Hide password" : "Show password"} style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44 }}>
+        <Text style={[b.masked, { flexShrink: 1 }]} numberOfLines={1} selectable={false}>{pw ?? "••••••••"}</Text>
+        <Ionicons name={pw !== null ? "eye-off-outline" : "eye-outline"} size={18} color={C.blue} style={{ flexShrink: 0 }} />
+      </Pressable>
+      <Pressable onPress={copy} style={{ flexShrink: 0, minHeight: 44, justifyContent: "center", paddingHorizontal: 4 }}>
+        <Text style={b.link}>{copied ? "Copied" : "Copy"}</Text>
+      </Pressable>
     </View>
   );
 }

@@ -46,7 +46,7 @@ export default function MemoryScreen() {
       {loaded && !memory && !error ? <Muted>This photo isn't here any more.</Muted> : null}
       {memory ? (
         <>
-          <View style={{ width: w, height: w / ratio, borderRadius: 12, overflow: "hidden", backgroundColor: "#e6ebf3", marginBottom: 12 }}>
+          <View style={{ width: w, height: w / ratio, borderRadius: 12, overflow: "hidden", backgroundColor: C.raised, marginBottom: 12 }}>
             {url ? <Image source={{ uri: url }} style={{ width: w, height: w / ratio }} resizeMode="contain" /> : null}
           </View>
           {memory.caption ? <Text style={{ color: C.text, fontSize: 16, marginBottom: 12 }}>{memory.caption}</Text> : null}

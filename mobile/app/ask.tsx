@@ -76,12 +76,12 @@ export default function Ask() {
                 <Text style={{ color: "#fff", fontSize: 15 }}>{m.content}</Text>
               </View>
             ) : (
-              <View key={i} style={{ alignSelf: "flex-start", maxWidth: "95%", backgroundColor: m.error ? "#fdecf4" : C.card, borderWidth: 1, borderColor: m.error ? C.magenta : C.line, borderRadius: 16, padding: 12 }}>
+              <View key={i} style={{ alignSelf: "flex-start", maxWidth: "95%", backgroundColor: m.error ? C.magentaSoft : C.card, borderWidth: 1, borderColor: m.error ? C.magenta : C.line, borderRadius: 16, padding: 12 }}>
                 <Text selectable style={{ color: m.error ? C.magenta : C.text, fontSize: 15, lineHeight: 21 }}>{m.content}</Text>
                 {m.sources.length ? (
                   <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 10 }}>
                     {m.sources.map((src) => (
-                      <Pressable key={`${src.table}:${src.id}`} onPress={() => openSource(src.href)} style={{ backgroundColor: "#e8f0fd", borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, maxWidth: "100%" }}>
+                      <Pressable key={`${src.table}:${src.id}`} onPress={() => openSource(src.href)} style={{ backgroundColor: C.blueSoft, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, maxWidth: "100%" }}>
                         <Text numberOfLines={1} style={{ color: C.blue, fontSize: 13, fontWeight: "600" }}>{src.label}</Text>
                       </Pressable>
                     ))}

@@ -25,7 +25,9 @@ from (values
   ('whoop_hrv_ms', 'HRV (Whoop)', 'ms', 'avg', 'higher_better'),
   ('whoop_resting_hr', 'Resting heart rate (Whoop)', 'bpm', 'avg', 'lower_better'),
   ('whoop_sleep_hours', 'Sleep (Whoop)', 'hours', 'avg', 'higher_better'),
-  ('whoop_sleep_performance', 'Sleep performance (Whoop)', '%', 'avg', 'higher_better')
+  ('whoop_sleep_performance', 'Sleep performance (Whoop)', '%', 'avg', 'higher_better'),
+  ('whoop_kcal', 'Energy burned (Whoop)', 'kcal', 'avg', 'target'),
+  ('whoop_workout_kcal', 'Workout energy (Whoop)', 'kcal', 'sum', 'target')
 ) as m(slug, name, unit, agg, dir)
 join public.areas a on a.slug = 'body'
 join public.sources s on s.slug = 'whoop'

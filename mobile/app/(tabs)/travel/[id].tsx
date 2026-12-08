@@ -96,7 +96,7 @@ export default function TripScreen() {
       <Stack.Screen options={TRAVEL_HEADER} />
       <View style={s.chips}>
         <PurposeChip purpose={trip.purpose} />
-        {status ? <Chip tone={status === "Now" ? [C.magenta, "#fff"] : [C.mint, C.navy]}>{status}</Chip> : null}
+        {status ? <Chip tone={status === "Now" ? [C.magenta, "#fff"] : [C.mint, C.onAccent]}>{status}</Chip> : null}
         {trip.title_locked ? <Text style={t.small}>Title set by you</Text> : null}
       </View>
 

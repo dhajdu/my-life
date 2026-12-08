@@ -86,10 +86,10 @@ export const purposeLabel: Record<Purpose, string> = { business: "Business", eo:
 
 // Chip colours: [background, ink].
 export const purposeTone: Record<Purpose, [string, string]> = {
-  business: ["#04102D", "#ffffff"],
+  business: ["rgba(255,255,255,0.12)", "#F3F5FF"],
   eo: ["#D1458B", "#ffffff"],
   personal: ["#6FF2C1", "#04102D"],
-  unknown: ["#e6ebf3", "#5b6780"],
+  unknown: ["rgba(255,255,255,0.08)", "#8E97CE"],
 };
 
 // "5h 50m" between two instants.

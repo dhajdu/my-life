@@ -7,7 +7,7 @@ import { isDateKey } from '@/lib/life/journal';
 import { localToday } from '@/lib/life/metrics';
 import { randomUUID } from 'node:crypto';
 import { getAllFoods, getFood, getLog, getSavedMeals, isMeal, scale, type Meal } from '@/lib/life/nutrition';
-import { guessFoodsFromPhoto, type PhotoGuess } from '@/lib/life/food-photo';
+import { guessFoods, type FoodImage, type FoodInput, type PhotoGuess } from '@/lib/life/food-photo';
 import { getOpenFoodFactsProduct, getUsdaFood } from '@/lib/life/food-search';
 
 const BASE = '/life/health/nutrition';
@@ -262,51 +262,70 @@ export async function deleteSavedMeal(fd: FormData) {
 const BUCKET = 'life-files';
 const MEDIA = ['image/jpeg', 'image/png', 'image/webp'] as const;
 
-export type PhotoState = { items: PhotoGuess[]; note: string | null; photoPath: string | null; error: string | null };
+// readId changes on every read, so the review list starts fresh each time.
+// Each item carries the path of the photo that shows it (null when described).
+export type PhotoState = { items: (PhotoGuess & { photo_path: string | null })[]; note: string | null; error: string | null; readId: string | null };
 
-// Uploads the photo to my private folder and asks Claude what's in it.
-// Returns guesses for me to check; nothing is logged here.
-export async function readFoodPhoto(_prev: PhotoState, fd: FormData): Promise<PhotoState> {
+const none = (error: string | null): PhotoState => ({ items: [], note: null, error, readId: null });
+
+// Reads what I ate from a description I typed, or else from up to
+// 10 photos of one meal. Each food keeps the photo that shows it best; a photo
+// that is only another view of the same food is not saved.
+export async function readFood(_prev: PhotoState, fd: FormData): Promise<PhotoState> {
   const { supabase, user } = await requireOwner();
-  const f = fd.get('photo');
-  if (!(f instanceof File) || f.size === 0) return { items: [], note: null, photoPath: null, error: 'Take or choose a photo first' };
-  const type = MEDIA.find((t) => t === f.type);
-  if (!type) return { items: [], note: null, photoPath: null, error: 'Photos must be JPEG, PNG or WebP' };
-  if (f.size > 6 * 1024 * 1024) return { items: [], note: null, photoPath: null, error: 'That photo is too large' };
-  const bytes = Buffer.from(await f.arrayBuffer());
-  const path = `${user.id}/food/${randomUUID()}.${type.split('/')[1].replace('jpeg', 'jpg')}`;
-  const { error: upErr } = await supabase.storage.from(BUCKET).upload(path, bytes, { contentType: type });
-  if (upErr) return { items: [], note: null, photoPath: null, error: upErr.message };
+  const text = str(fd, 'description', 2000);
+  const files = fd.getAll('photo').filter((f): f is File => f instanceof File && f.size > 0);
+  let input: FoodInput;
+  const images: FoodImage[] = [];
+  if (text) {
+    input = { text };
+  } else {
+    if (!files.length) return none('Describe what you ate, or take a photo');
+    if (files.length > 10) return none('Choose up to 10 photos');
+    for (const f of files) {
+      const mediaType = MEDIA.find((t) => t === f.type);
+      if (!mediaType) return none('Photos must be JPEG, PNG or WebP');
+      if (f.size > 6 * 1024 * 1024) return none('That photo is too large');
+      images.push({ base64: Buffer.from(await f.arrayBuffer()).toString('base64'), mediaType });
+    }
+    input = { images };
+  }
   try {
     const library = await getAllFoods(supabase);
-    const { items, note } = await guessFoodsFromPhoto({ base64: bytes.toString('base64'), mediaType: type }, library);
+    const { items, note } = await guessFoods(input, library);
     // Matched items use my library's numbers, not Claude's estimate.
     const byId = new Map(library.map((x) => [x.id, x]));
+    const paths = new Map<number, string>();
+    await Promise.all(
+      [...new Set(items.map((i) => i.photo))].filter((n) => n > 0).map(async (n) => {
+        const { base64, mediaType } = images[n - 1];
+        const path = `${user.id}/food/${randomUUID()}.${mediaType.split('/')[1].replace('jpeg', 'jpg')}`;
+        const { error } = await supabase.storage.from(BUCKET).upload(path, Buffer.from(base64, 'base64'), { contentType: mediaType });
+        if (error) throw new Error(error.message);
+        paths.set(n, path);
+      })
+    );
     const fixed = items.map((i) => {
       const food = i.match_food_id ? byId.get(i.match_food_id) : undefined;
-      return food ? { ...i, ...scale(food, i.servings) } : i;
+      return { ...i, ...(food ? scale(food, i.servings) : {}), photo_path: paths.get(i.photo) ?? null };
     });
-    return { items: fixed, note, photoPath: path, error: null };
+    return { items: fixed, note, error: null, readId: randomUUID() };
   } catch (e) {
-    // Nothing will be logged against this photo, so don't keep it.
-    await supabase.storage.from(BUCKET).remove([path]);
-    console.error('readFoodPhoto', e);
+    console.error('readFood', e);
     const status = (e as { status?: number })?.status;
-    const error = status === 401 ? 'Claude is not set up: the Anthropic API key is missing or invalid.' : e instanceof Error && !status ? e.message : 'Could not read the photo. Try again.';
-    return { items: [], note: null, photoPath: null, error };
+    return none(status === 401 ? 'Claude could not be reached through Vercel AI Gateway. Check the gateway credit.' : e instanceof Error && !status ? e.message : 'Could not read that. Try again.');
   }
 }
 
-type PhotoPick = { name: string; portion: string; match_food_id: string | null; servings: number; kcal: number; protein_g: number; carbs_g: number; fat_g: number };
+type PhotoPick = { name: string; portion: string; match_food_id: string | null; servings: number; kcal: number; protein_g: number; carbs_g: number; fat_g: number; photo_path?: string | null };
 
 // Logs the items I ticked. A matched item logs that library food; a new one
-// is saved to my library first (source photo, one serving = the portion seen).
+// is saved to my library first (one serving = the portion seen or described;
+// source photo when it came from a photo, manual when I typed it).
 export async function logPhotoItems(fd: FormData) {
   const { supabase, user } = await requireOwner();
   const date = dayOf(fd);
   const meal = mealOf(fd);
-  const rawPath = str(fd, 'photo_path', 300);
-  const photoPath = rawPath && rawPath.startsWith(`${user.id}/food/`) ? rawPath : null;
   let picks: PhotoPick[];
   try {
     picks = JSON.parse(String(fd.get('items') ?? '[]'));
@@ -320,11 +339,13 @@ export async function logPhotoItems(fd: FormData) {
     return Math.round(x * 10) / 10;
   };
   const rows = [];
-  for (const p of picks.slice(0, 12)) {
+  for (const p of picks.slice(0, 30)) {
     const servings = Math.max(0.25, clean(p.servings, 50));
+    const photo_path = typeof p.photo_path === 'string' && p.photo_path.length <= 300 && p.photo_path.startsWith(`${user.id}/food/`) ? p.photo_path : null;
+    const base = { eaten_on: date, meal, servings, photo_path, created_via: photo_path ? 'photo' : 'web' };
     const food = p.match_food_id ? await getFood(supabase, String(p.match_food_id)) : null;
     if (food) {
-      rows.push({ food_id: food.id, name: food.name, servings, ...scale(food, servings) });
+      rows.push({ ...base, food_id: food.id, name: food.name, ...scale(food, servings) });
       continue;
     }
     const name = String(p.name ?? '').trim().slice(0, 200) || 'Food';
@@ -332,13 +353,13 @@ export async function logPhotoItems(fd: FormData) {
     const per = { kcal: clean(p.kcal, 10000), protein_g: clean(p.protein_g, 1000), carbs_g: clean(p.carbs_g, 1000), fat_g: clean(p.fat_g, 1000) };
     const { data, error } = await supabase
       .from('foods')
-      .insert({ name, serving_qty: 1, serving_unit: String(p.portion ?? '').trim().slice(0, 40) || 'portion', ...per, source: 'photo' })
+      .insert({ name, serving_qty: 1, serving_unit: String(p.portion ?? '').trim().slice(0, 40) || 'portion', ...per, source: photo_path ? 'photo' : 'manual' })
       .select('id')
       .single();
     if (error) throw new Error(error.message);
-    rows.push({ food_id: data.id as string, name, servings, ...scale({ ...per, fiber_g: null }, servings) });
+    rows.push({ ...base, food_id: data.id as string, name, ...scale({ ...per, fiber_g: null }, servings) });
   }
-  const { error } = await supabase.from('food_log').insert(rows.map((r) => ({ ...r, eaten_on: date, meal, photo_path: photoPath, created_via: 'photo' })));
+  const { error } = await supabase.from('food_log').insert(rows);
   if (error) throw new Error(error.message);
   revalidatePath(BASE);
   redirect(todayHref(date));

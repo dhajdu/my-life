@@ -28,7 +28,7 @@ Optional:
 
 | Service | Turns on | Cost |
 |---|---|---|
-| [Anthropic](https://console.anthropic.com) | Ask, the monthly review draft, reading travel emails | Pay per use, usually a few dollars a month |
+| [Vercel AI Gateway](https://vercel.com/docs/ai-gateway) | Claude: Ask, the monthly review draft, food by photo or description, reading travel emails | Pay per use, usually a few dollars a month |
 | [Whoop](https://developer.whoop.com) | Recovery, strain and sleep, synced every six hours | Free developer app; you need a Whoop membership |
 | Health Auto Export (iPhone app) | Apple Health: weight, steps, sleep, heart rate, workouts | One-off app purchase |
 | Google Cloud | Google Photos import for Memories | Free |
@@ -91,13 +91,15 @@ The Vercel region goes in `vercel.json` (`regions`).
 
 Each one needs its settings in `.env.local` and in Vercel (Project > Settings > Environment Variables, Production and Preview), then a redeploy (push any commit).
 
-### Anthropic (Ask, reviews, travel from email)
+### Claude (Ask, reviews, food photos, travel from email)
 
-Create a key at console.anthropic.com and set `ANTHROPIC_API_KEY`. Without it, Ask says it is not set up, the monthly review starts empty, and travel emails are stored but not read (the server retries one when it is sent again).
+Claude runs through Vercel AI Gateway, paid from your Vercel account, so there is no Anthropic key to create or keep. In the Vercel dashboard, open **AI Gateway** and add credit. The deployment signs in with its own Vercel token, which needs OIDC on (Project > Settings > Security; new projects have it on). On your own computer, `vercel env pull .env.development.local` fetches a token that lasts about 12 hours.
+
+Without credit, Ask and food photos return an error, the monthly review starts empty, and travel emails are stored but not read (the server retries one when it is sent again).
 
 ### Gmail
 
-The Apps Script in `apps-script/` runs in your Gmail account, finds booking emails every hour and sends them to the app. Follow `apps-script/README.md`. It needs `ANTHROPIC_API_KEY` to read the emails. Bookings it is unsure about land in the Inbox for you to approve.
+The Apps Script in `apps-script/` runs in your Gmail account, finds booking emails every hour and sends them to the app. Follow `apps-script/README.md`. It needs Claude (above) to read the emails. Visa and arrival card emails are read too, with their PDFs, and show on the trip they cover. The built-in visa rules assume a US passport and cover a few Southeast Asian countries; change `ENTRY_RULES` in `src/lib/life/extract/entry-docs.ts` for yours, and always check the official site. Bookings it is unsure about land in the Inbox for you to approve.
 
 ### Apple Health
 
@@ -111,7 +113,7 @@ Weight, body fat, steps, workouts, active energy, sleep, resting heart rate and 
 
 ### Whoop
 
-At developer.whoop.com create an app with the redirect URL `<your site>/life/auth/whoop/callback` and the scopes for recovery, cycles, sleep and profile. Set `WHOOP_CLIENT_ID` and `WHOOP_CLIENT_SECRET`, redeploy, then click **Connect Whoop** on the Sources page. The sync runs every six hours on Vercel Pro, or daily on the free plan.
+At developer.whoop.com create an app with the redirect URL `<your site>/life/auth/whoop/callback` and the scopes for recovery, cycles, sleep, workouts and profile. Set `WHOOP_CLIENT_ID` and `WHOOP_CLIENT_SECRET`, redeploy, then click **Connect Whoop** on the Sources page. The sync runs every six hours on Vercel Pro, or daily on the free plan.
 
 ### Google Photos
 
@@ -142,6 +144,6 @@ In Vercel, Project > Settings > Domains, add the domain and set the DNS records 
 | Every page says it cannot reach the database | `NEXT_PUBLIC_LIFE_SUPABASE_URL` or a key is wrong in Vercel, or the secret key was copied masked. Get it again with `--reveal` |
 | Days start at the wrong hour | `LIFE_TIME_ZONE` is unset or misspelled, so UTC is used. Use a name from the IANA list, for example `America/Chicago` |
 | Every trip starts and ends oddly | `HOME_AIRPORT` is unset or wrong |
-| Ask says it is not set up | `ANTHROPIC_API_KEY` is missing in Vercel |
+| Ask or food photos fail | AI Gateway has no credit, or OIDC is off for the Vercel project |
 | Whoop shows no data | The redirect URL in the Whoop app does not match your site, or the Whoop sync has not run yet (check Sources) |
 | The project paused | Free Supabase projects pause after a week without use. Restore it in the dashboard, or move to Pro |

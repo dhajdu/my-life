@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireOwner } from '@/lib/life/auth';
 import { Card, Chip, EmptyState, buttonClass, primaryButtonClass } from '@/components/life/ui';
+import { EntryDocuments } from '@/components/life/travel/EntryDocuments';
+import { entryForTrip } from '@/components/life/travel/entry';
 import { Itinerary } from '@/components/life/travel/Itinerary';
 import { legsForTrips, TRIP_SELECT } from '@/components/life/travel/data';
 import {
@@ -38,8 +40,9 @@ export default async function TripPage({ params }: { params: Promise<{ id: strin
   const trip = tripRow as unknown as Trip;
   const lastDay = trip.end_on ?? trip.start_on;
 
-  const [legs, linkRes, rangeRes] = await Promise.all([
+  const [legs, entry, linkRes, rangeRes] = await Promise.all([
     legsForTrips(supabase, [trip.id]),
+    entryForTrip(supabase, trip),
     supabase.from('links').select('to_id').eq('from_type', 'trips').eq('from_id', trip.id).eq('relation', 'during').eq('to_type', 'entries'),
     supabase
       .from('entries')
@@ -117,6 +120,8 @@ export default async function TripPage({ params }: { params: Promise<{ id: strin
           </div>
         </details>
       </header>
+
+      <EntryDocuments entry={entry} today={today} />
 
       <Card title="Itinerary">
         {active.length > 0 ? (

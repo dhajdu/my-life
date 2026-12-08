@@ -166,7 +166,7 @@ function AddForm({ horizon, period, areas, metrics, onAdded, onError }: { horizo
       <Pressable
         onPress={() => setNaming(true)}
         accessibilityRole="button"
-        style={({ pressed }) => [{ flexDirection: "row", alignItems: "flex-start", gap: 8, borderWidth: 1.5, borderColor: title.trim() ? "#c9d6ea" : C.line, borderStyle: title.trim() ? "solid" : "dashed", borderRadius: 12, paddingHorizontal: 12, paddingVertical: 11, backgroundColor: "#fff", minHeight: 44 }, pressed && { backgroundColor: "#f0f5fd" }]}
+        style={({ pressed }) => [{ flexDirection: "row", alignItems: "flex-start", gap: 8, borderWidth: 1.5, borderColor: title.trim() ? C.line2 : C.line, borderStyle: title.trim() ? "solid" : "dashed", borderRadius: 12, paddingHorizontal: 12, paddingVertical: 11, backgroundColor: C.raised, minHeight: 44 }, pressed && { backgroundColor: C.raised }]}
       >
         <Text style={{ flex: 1, color: title.trim() ? C.text : C.muted, fontSize: 16, lineHeight: 22 }}>{title.trim() || WHAT[horizon]}</Text>
         <Ionicons name={title.trim() ? "create-outline" : "add"} size={18} color={title.trim() ? C.muted : C.blue} style={{ marginTop: 2 }} />

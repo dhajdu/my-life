@@ -38,11 +38,20 @@ export async function saveLogin(fd: FormData) {
     card_last4: last4,
     card_expires: expires ? `${expires}-01` : null,
     member_number: str(fd, 'member_number'),
+    account_number: str(fd, 'account_number'),
     notes,
     checked_on: localToday(),
   };
-  const { error } = id ? await supabase.from('logins').update(row).eq('id', id) : await supabase.from('logins').insert(row);
-  if (error) throw new Error(error.message);
+  const res = id ? await supabase.from('logins').update(row).eq('id', id).select('id').single() : await supabase.from('logins').insert(row).select('id').single();
+  if (res.error) throw new Error(res.error.message);
+
+  // The password goes to Vault: blank keeps the saved one, the box clears it.
+  const pw = fd.get('password');
+  const password = typeof pw === 'string' ? pw.slice(0, 500) : '';
+  if (password || fd.get('clear_password') === 'on') {
+    const { error } = await supabase.rpc('login_password_set', { p_login: res.data.id, p_password: password });
+    if (error) throw new Error(error.message);
+  }
   revalidatePath('/life/settings/accounts');
 }
 
@@ -53,4 +62,12 @@ export async function deleteLogin(fd: FormData) {
   const { error } = await supabase.from('logins').delete().eq('id', id);
   if (error) throw new Error(error.message);
   revalidatePath('/life/settings/accounts');
+}
+
+// The saved password, decrypted for the eye. Owner only (checked again in the database).
+export async function revealPassword(id: string): Promise<string | null> {
+  const { supabase } = await requireOwner();
+  const { data, error } = await supabase.rpc('login_password_reveal', { p_login: id });
+  if (error) throw new Error(error.message);
+  return (data as string | null) ?? null;
 }

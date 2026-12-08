@@ -12,7 +12,7 @@ export type Proposal = (
 const WRITABLE = new Set([
   'tags', 'taggables', 'places', 'records', 'measurements', 'entries', 'reviews', 'review_scores',
   'goals', 'trips', 'trip_legs', 'people', 'interactions', 'accounts', 'balances', 'documents',
-  'obligations', 'media', 'links',
+  'obligations', 'media', 'links', 'entry_documents',
 ]);
 
 export function parseProposal(raw: unknown): Proposal {
