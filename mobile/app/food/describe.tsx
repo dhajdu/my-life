@@ -6,17 +6,31 @@ import { launchImageLibraryAsync } from "expo-image-picker";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { today } from "@/lib/dates";
-import { fmtQty, logGuesses, MEAL_LABEL, MEALS, mealForHour, readFood, type Guess, type Macros, type Meal } from "@/lib/nutrition";
+import { applyChanges, applyDelta, fmtQty, logGuesses, MEAL_LABEL, MEALS, mealForHour, readFood, type Guess, type FoodChange, type Macros, type Meal } from "@/lib/nutrition";
+import { FoodChanges, type Kept } from "@/FoodChanges";
 import { ItemMacros } from "@/ItemMacros";
 import { useToast } from "@/toast";
 import { Button, C, Card, Err, fmt, Loading, Muted, s, Segmented } from "@/ui";
 
 type Item = Guess & { on: boolean; open: boolean; per: Macros };
+// A guess ready to edit: `per` is one full serving, before any adjustment.
+const editable = (i: Guess): Item => ({ ...i, on: true, open: false, per: { kcal: i.kcal / i.servings, protein_g: i.protein_g / i.servings, carbs_g: i.carbs_g / i.servings, fat_g: i.fat_g / i.servings } });
+const full = (i: Item): Macros => ({ kcal: i.per.kcal * i.servings, protein_g: i.per.protein_g * i.servings, carbs_g: i.per.carbs_g * i.servings, fat_g: i.per.fat_g * i.servings });
+const macros = (i: Item): Macros => (i.adjust ? applyDelta(full(i), i.adjust.delta, i.servings) : full(i));
+// Claude's change to a guess: untick it, change its servings, or take off part.
+function applyChange(x: Item, c: FoodChange): Item {
+  if (c.servings === 0) return { ...x, on: false };
+  if (c.servings !== c.from.servings) return { ...x, servings: c.servings };
+  const d = (k: keyof Macros) => c[k] / x.servings - x.per[k];
+  return { ...x, adjust: { note: c.note, delta: { kcal: d("kcal"), protein_g: d("protein_g"), carbs_g: d("carbs_g"), fat_g: d("fat_g") } } };
+}
 type Photo = { uri: string; base64: string };
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 // Describe what I ate, photograph it or choose photos; Claude lists the foods with portions,
-// and I untick or adjust before anything is logged. Same as the website's
+// and I untick or adjust before anything is logged. Typing about food already
+// logged for the meal ("I only ate half the rice") proposes changes to it instead.
+// "Anything different?" fixes the guesses the same way before they're added. Same as the website's
 // /life/health/nutrition/photo. `camera=1` opens straight on the camera.
 export default function Describe() {
   const router = useRouter();
@@ -34,17 +48,25 @@ export default function Describe() {
   const [reading, setReading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [items, setItems] = useState<Item[] | null>(null);
+  const [changes, setChanges] = useState<Kept[]>([]);
+  const [fix, setFix] = useState("");
+  const [fixing, setFixing] = useState(false);
+  const [fixNote, setFixNote] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const read = async (input: { description: string } | { photos: string[] }) => {
+  const read = async (input: { description: string; meal: Meal; date: string } | { photos: string[] }) => {
     Keyboard.dismiss();
     setReading(true);
     setError(null);
     setItems(null);
+    setChanges([]);
     try {
       const r = await readFood(input);
-      setItems(r.items.map((i) => ({ ...i, on: true, open: false, per: { kcal: i.kcal / i.servings, protein_g: i.protein_g / i.servings, carbs_g: i.carbs_g / i.servings, fat_g: i.fat_g / i.servings } })));
+      setItems(r.items.map(editable));
+      setFix("");
+      setFixNote(null);
+      setChanges((r.changes ?? []).map((c) => ({ ...c, on: true, repeat: false })));
       setNote(r.note);
     } catch (e) {
       setError(errText(e));
@@ -107,14 +129,37 @@ export default function Describe() {
 
   const change = (k: number, x: Partial<Item>) => setItems((xs) => xs && xs.map((i, j) => (j === k ? { ...i, ...x } : i)));
   const on = items?.filter((i) => i.on) ?? [];
-  const total = on.reduce((t, i) => t + i.per.kcal * i.servings, 0);
+  const total = on.reduce((t, i) => t + macros(i).kcal, 0);
+  const keep = changes.filter((c) => c.on);
+
+  // Changes only the guesses I mention; the photo isn't read again.
+  const adjust = async () => {
+    if (!items || !fix.trim() || fixing) return;
+    Keyboard.dismiss();
+    setFixing(true);
+    setFixNote(null);
+    setError(null);
+    try {
+      const guesses = items.flatMap((i, k) => (i.on ? [{ id: `g${k}`, name: i.name, servings: i.servings, ...macros(i), already: i.adjust?.note ?? null }] : []));
+      const r = await readFood({ description: fix.trim(), adjust: true, guesses });
+      const by = new Map((r.changes ?? []).map((c) => [c.log_id, c]));
+      setItems((xs) => xs && [...xs.map((x, k) => { const c = by.get(`g${k}`); return c ? applyChange(x, c) : x; }), ...r.items.map(editable)]);
+      if (by.size || r.items.length) setFix("");
+      setFixNote(r.note ?? (by.size || r.items.length ? null : "Nothing to change."));
+    } catch (e) {
+      setError(errText(e));
+    } finally {
+      setFixing(false);
+    }
+  };
 
   const add = async () => {
     setSaving(true);
     setError(null);
     try {
-      await logGuesses(on, date, meal);
-      toast(`Added to ${MEAL_LABEL[meal]}`);
+      if (keep.length) await applyChanges(keep);
+      if (on.length) await logGuesses(on, date, meal);
+      toast(on.length ? `Added to ${MEAL_LABEL[meal]}` : `${MEAL_LABEL[meal]} updated`);
       router.back();
     } catch (e) {
       setError(errText(e));
@@ -170,7 +215,7 @@ export default function Describe() {
           placeholderTextColor={C.muted}
         />
         {text.trim() ? (
-          <Button label={reading ? "Reading…" : "Work it out"} onPress={() => { setPhotos([]); read({ description: text.trim() }); }} disabled={reading || saving} />
+          <Button label={reading ? "Reading…" : "Work it out"} onPress={() => { setPhotos([]); read({ description: text.trim(), meal, date }); }} disabled={reading || saving} />
         ) : photos.length && error && !items ? (
           <Button label={photos.length > 1 ? "Read the photos again" : "Read the photo again"} onPress={() => read({ photos: photos.map((x) => x.base64) })} disabled={reading} />
         ) : null}
@@ -179,7 +224,14 @@ export default function Describe() {
       </Card>
       {reading ? <Loading /> : null}
       {error ? <Err msg={error} /> : null}
-      {items && !items.length ? <Muted>{note ?? "Nothing to add."}</Muted> : null}
+      {items && !items.length && !changes.length ? <Muted>{note ?? "Nothing to add."}</Muted> : null}
+      {changes.length ? (
+        <Card title={`Changes to ${MEAL_LABEL[meal]}`}>
+          <FoodChanges changes={changes} onChange={(k, x) => setChanges((xs) => xs.map((c, j) => (j === k ? { ...c, ...x } : c)))} />
+          {note && !items?.length ? <Muted>{note}</Muted> : null}
+          {!items?.length ? <Button label={saving ? "Saving…" : "Save"} onPress={add} disabled={saving || !keep.length} /> : null}
+        </Card>
+      ) : null}
       {items?.length ? (
         <Card title="Claude's guesses">
           <Muted>Tap a food to see its macros or remove it. Fix portions before adding.</Muted>
@@ -193,13 +245,19 @@ export default function Describe() {
                   <Text style={{ color: C.text, fontSize: 15, fontWeight: "600" }}>{i.name}</Text>
                   <Text style={{ color: C.muted, fontSize: 13, marginTop: 2 }}>{[i.portion, i.match_food_id ? "from my foods" : "new food", i.confidence < 0.6 ? "unsure" : null].filter(Boolean).join(" · ")}</Text>
                 </View>
-                <Text style={{ color: C.navy, fontWeight: "700", fontVariant: ["tabular-nums"] }}>{fmt(i.per.kcal * i.servings)}</Text>
+                <Text style={{ color: C.navy, fontWeight: "700", fontVariant: ["tabular-nums"] }}>{i.adjust ? <Text style={{ color: C.muted, fontWeight: "400", textDecorationLine: "line-through" }}>{fmt(full(i).kcal)}</Text> : null}{i.adjust ? " " : ""}{fmt(macros(i).kcal)}</Text>
                 <Ionicons name={i.open ? "chevron-up" : "chevron-down"} size={16} color={C.muted} />
               </Pressable>
+              {i.adjust && i.on ? (
+                <View style={{ flexDirection: "row", gap: 12, marginLeft: 36, marginTop: 4 }}>
+                  <Text style={{ color: C.muted, fontSize: 13, flexShrink: 1 }}>{i.adjust.note}</Text>
+                  <Pressable onPress={() => change(k, { adjust: null })} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Undo: ${i.adjust.note}, ${i.name}`}><Text style={{ color: C.blue, fontSize: 13, fontWeight: "700" }}>Undo</Text></Pressable>
+                </View>
+              ) : null}
               {i.open ? (
                 <View style={{ paddingTop: 10 }}>
                   <ItemMacros
-                    m={{ protein_g: i.per.protein_g * i.servings, carbs_g: i.per.carbs_g * i.servings, fat_g: i.per.fat_g * i.servings }}
+                    m={macros(i)}
                     name={i.name}
                     onRemove={() => setItems((xs) => xs && xs.filter((_, j) => j !== k))}
                   />
@@ -216,7 +274,11 @@ export default function Describe() {
             </View>
           ))}
           {note ? <Muted>{note}</Muted> : null}
-          <Button label={saving ? "Adding…" : `Add ${on.length} item${on.length === 1 ? "" : "s"} · ${fmt(total)} kcal`} onPress={add} disabled={saving || !on.length} />
+          <Text style={{ color: C.muted, fontSize: 13, marginTop: 14, marginBottom: 6 }}>Anything different?</Text>
+          <TextInput style={s.input} value={fix} onChangeText={setFix} maxLength={500} placeholder="only half the rice" placeholderTextColor={C.muted} returnKeyType="done" onSubmitEditing={adjust} accessibilityLabel="Anything different?" />
+          {fixNote ? <Muted>{fixNote}</Muted> : null}
+          <Button label={fixing ? "Reading…" : "Adjust"} kind="outline" onPress={adjust} disabled={fixing || saving || !fix.trim()} />
+          <Button label={saving ? "Adding…" : `Add ${on.length} item${on.length === 1 ? "" : "s"} · ${fmt(total)} kcal${keep.length ? ` and save ${keep.length} change${keep.length === 1 ? "" : "s"}` : ""}`} onPress={add} disabled={saving || fixing || (!on.length && !keep.length)} />
         </Card>
       ) : null}
     </ScrollView>

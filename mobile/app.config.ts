@@ -15,7 +15,7 @@ const config: ExpoConfig = {
   slug: "my-life",
   owner: EXPO_OWNER,
   scheme: "mylife",
-  version: "1.2.0", // runtimeVersion follows it: raise it with every native change so JS updates never reach an older binary
+  version: "1.3.0", // runtimeVersion follows it: raise it with every native change so JS updates never reach an older binary
   orientation: "portrait",
   icon: "./assets/icon.png",
   userInterfaceStyle: "dark",
@@ -33,6 +33,7 @@ const config: ExpoConfig = {
   plugins: [
     "expo-router",
     "expo-secure-store",
+    "expo-notifications",
     ["expo-camera", { cameraPermission: CAMERA, barcodeScannerEnabled: true }],
     ["expo-image-picker", { photosPermission: "Choose a meal photo so Claude can work out what is in it." }],
     ["expo-splash-screen", { image: "./assets/splash-icon.png", imageWidth: 160, backgroundColor: "#070A1C" }],

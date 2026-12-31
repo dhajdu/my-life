@@ -98,6 +98,14 @@ export async function connectWhoop(ownerId: string, code: string, redirectUri: s
   if (error) throw new Error(error.message);
 }
 
+// Stops the sync by forgetting the tokens; every reading already saved stays.
+// The grant is not revoked at Whoop, because the same developer app also serves
+// other apps and revoking it there could cut them off too.
+export async function disconnectWhoop(ownerId: string) {
+  const { error } = await lifeAdmin.from('integrations').delete().eq('owner_id', ownerId).eq('provider', PROVIDER);
+  if (error) throw new Error(error.message);
+}
+
 export async function whoopConnection(ownerId: string) {
   const { data } = await lifeAdmin
     .from('integrations')
@@ -110,7 +118,7 @@ export async function whoopConnection(ownerId: string) {
 
 // A live access token. Whoop rotates the refresh token on every refresh, so
 // the new one is always written back. A refused refresh (400 or 401) means the
-// grant is dead: the row is removed and Sources shows Connect again.
+// grant is dead: the row is removed and Fitness shows Connect again.
 async function accessToken(ownerId: string) {
   const c = await whoopConnection(ownerId);
   if (!c) throw new WhoopDisconnected('Whoop is not connected');

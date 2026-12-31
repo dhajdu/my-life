@@ -9,7 +9,7 @@ export const STATE_COOKIE = 'life_whoop_state';
 export async function GET(request: NextRequest) {
   const ctx = await getOwnerContext();
   if (!ctx) return NextResponse.redirect(new URL('/life/login', request.url));
-  if (!whoopConfigured()) return NextResponse.redirect(new URL('/life/sources?whoop=config', request.url));
+  if (!whoopConfigured()) return NextResponse.redirect(new URL('/life/health?whoop=config', request.url));
 
   // Whoop requires the state to be exactly eight characters.
   const state = crypto.randomUUID().replace(/-/g, '').slice(0, 8);

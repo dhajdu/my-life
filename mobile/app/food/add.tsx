@@ -7,7 +7,7 @@ import { scale } from "@shared/nutrition-math";
 import { today } from "@/lib/dates";
 import {
   addManualFood, fmtQty, getAllFoods, getRecent, logFood, MEAL_LABEL, MEALS, mealForHour, saveOffFood, searchLibrary, searchOff, servingLabel,
-  type Food, type Meal, type OffFood,
+  perServing, type Food, type Meal, type OffFood,
 } from "@/lib/nutrition";
 import { Button, C, Card, Err, fmt, Loading, Muted, s, Segmented, Stat } from "@/ui";
 
@@ -37,6 +37,7 @@ export default function AddFood() {
   const [off, setOff] = useState<OffFood[] | null | "loading">(null);
   const [pick, setPick] = useState<Pick | null>(p.off ? { kind: "off", food: JSON.parse(p.off) as OffFood } : null);
   const [servings, setServings] = useState(1);
+  const [usual, setUsual] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const toast = useToast();
@@ -78,7 +79,7 @@ export default function AddFood() {
     setError(null);
     try {
       const food = pick.kind === "lib" ? pick.food : await saveOffFood(pick.food);
-      await logFood(food, date, meal, servings);
+      await logFood(food, date, meal, servings, usual ? food.habit : null);
       toast(`Added to ${MEAL_LABEL[meal]}`);
       router.back();
     } catch (e) {
@@ -90,6 +91,7 @@ export default function AddFood() {
   const choose = (pk: Pick) => {
     setPick(pk);
     setServings(1);
+    setUsual(true);
   };
 
   const row = (f: Food) => <FoodRow key={f.id} name={f.name} brand={f.brand} detail={servingLabel(f)} kcal={f.kcal} scanned={f.source === "off"} times={f.use_count} onPress={() => choose({ kind: "lib", food: f })} />;
@@ -97,7 +99,8 @@ export default function AddFood() {
 
   if (pick) {
     const f = pick.food;
-    const sc = scale(f, servings);
+    const habit = pick.kind === "lib" ? pick.food.habit : null;
+    const sc = scale(perServing({ ...f, habit }, usual ? habit : null), servings);
     const step = (up: boolean) => setServings(up ? (servings >= 1 ? servings + 1 : servings + 0.25) : Math.max(0.25, servings - (servings > 1 ? 1 : 0.25)));
     return (
       <ScrollView contentContainerStyle={s.scroll}>
@@ -118,6 +121,12 @@ export default function AddFood() {
           <View style={{ flexDirection: "row", justifyContent: "center", gap: 8, marginTop: 12 }}>
             {[0.5, 1, 1.5, 2].map((v) => <Chip key={v} label={fmtQty(v)} on={servings === v} onPress={() => setServings(v)} />)}
           </View>
+          {habit ? (
+            <Pressable onPress={() => setUsual(!usual)} accessibilityRole="checkbox" accessibilityState={{ checked: usual }} style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 14 }}>
+              <Ionicons name={usual ? "checkbox" : "square-outline"} size={22} color={usual ? C.mint : C.muted} />
+              <Text style={{ color: C.text, fontSize: 15, flexShrink: 1 }}>{habit.note}, as you always do</Text>
+            </Pressable>
+          ) : null}
           <View style={[s.stats, { marginTop: 16, borderTopWidth: 0.5, borderTopColor: C.line, paddingTop: 10 }]}>
             <Stat label="kcal" value={fmt(sc.kcal)} />
             <Stat label="Protein" value={fmt(sc.protein_g)} unit="g" />

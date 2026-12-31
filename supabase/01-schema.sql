@@ -1770,3 +1770,372 @@ create index entry_documents_owner on public.entry_documents (owner_id, country)
 alter table public.entry_documents enable row level security;
 create policy entry_documents_owner on public.entry_documents for all to authenticated using (owner_id = (select auth.uid())) with check (owner_id = (select auth.uid()));
 create trigger entry_documents_touch before update on public.entry_documents for each row execute function public.life_touch_updated_at();
+
+-- ===================================================== 20261228000000_investments.sql
+
+-- Investments (docs/plans/investment-watch.html): what I own, every change to
+-- it, the names I watch, and their prices.
+--
+-- holdings and holding_changes are read-only to everyone, the server key
+-- included. The one way to change a holding is holding_change(), which updates
+-- the position and writes its history in the same transaction, so a change can
+-- never be missing from the history. Only the server key may call it.
+--
+-- Not granted to life_reader or life_assistant, so Ask and the assistant cannot
+-- read them. No holdings here: they are loaded straight into the database.
+
+create table public.market_assets (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null default auth.uid() references auth.users(id),
+  symbol text not null check (symbol ~ '^[A-Z0-9.]{1,20}$'),
+  name text not null,
+  kind text not null check (kind in ('stock','crypto','cash')),
+  yahoo_symbol text,
+  coingecko_id text,
+  currency text not null default 'USD' check (currency ~ '^[A-Z]{3}$'),
+  watch_list text check (watch_list in ('watch','security')),
+  sort_order integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (owner_id, symbol),
+  check (kind = 'cash' or yahoo_symbol is not null)
+);
+comment on table public.market_assets is 'Every name I hold or watch, and where its price comes from. Cash is always worth 1.';
+comment on column public.market_assets.yahoo_symbol is 'Yahoo Finance ticker, e.g. BTC-USD. Used for stock prices, all daily history, and as the crypto fallback.';
+comment on column public.market_assets.watch_list is 'Which table of the Investments page shows it. Null: held but not watched.';
+
+create table public.asset_prices (
+  asset_id uuid primary key references public.market_assets(id) on delete cascade,
+  owner_id uuid not null default auth.uid() references auth.users(id),
+  price numeric not null check (price > 0),
+  change_pct numeric,
+  price_at timestamptz not null,
+  source text not null check (source in ('yahoo','coingecko')),
+  session_start timestamptz,
+  session_end timestamptz,
+  fetched_at timestamptz not null default now(),
+  history jsonb not null default '[]',
+  history_at timestamptz,
+  ath numeric check (ath > 0),
+  ath_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+comment on table public.asset_prices is 'The last good price of each asset, so the page still opens when a price source is down. Market data only, refreshed by the app.';
+comment on column public.asset_prices.change_pct is 'Stocks: against the previous close. Crypto: over 24 hours.';
+comment on column public.asset_prices.price_at is 'When the price was struck. For a closed market, the last close.';
+comment on column public.asset_prices.history is 'Daily closes, oldest first: [["YYYY-MM-DD", close], ...].';
+comment on column public.asset_prices.ath_at is 'When the all-time high was last looked up.';
+
+create table public.holdings (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references auth.users(id),
+  slug text not null check (slug ~ '^[a-z0-9-]{1,40}$'),
+  asset_id uuid not null references public.market_assets(id),
+  account text not null check (account in ('robinhood','coinbase','bybit')),
+  kind text not null check (kind in ('stock','coin','cash','long')),
+  quantity numeric not null check (quantity > 0),
+  entry_price numeric check (entry_price > 0),
+  cost numeric check (cost >= 0),
+  breakeven_price numeric check (breakeven_price > 0),
+  leverage numeric check (leverage > 0),
+  margin numeric check (margin >= 0),
+  wipeout_price numeric check (wipeout_price > 0),
+  wipeout_checked_on date,
+  caution_below numeric,
+  danger_below numeric,
+  opened_on date,
+  closed_on date,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (owner_id, slug),
+  check (kind <> 'long' or (entry_price is not null and margin is not null and wipeout_price is not null and caution_below > danger_below and danger_below > wipeout_price))
+);
+comment on table public.holdings is 'What I own now, one row per position. Change it only through holding_change().';
+comment on column public.holdings.slug is 'Short name used to change it, e.g. exmp, btc-spot, btc-long.';
+comment on column public.holdings.cost is 'Total paid, fees included. Null when unknown; then there is no gain or loss to show.';
+comment on column public.holdings.margin is 'Longs: money set aside for the bet, already part of the USDC balance.';
+comment on column public.holdings.wipeout_price is 'Longs: the price at which the exchange closes the bet. Copied from the exchange; it moves with the collateral.';
+comment on column public.holdings.closed_on is 'Set when the position is closed. Closed positions leave the page and the totals.';
+
+create table public.holding_changes (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references auth.users(id),
+  holding_id uuid not null references public.holdings(id),
+  kind text not null check (kind in ('open','buy','sell','close','update')),
+  happened_on date not null,
+  quantity numeric,
+  price numeric,
+  fee numeric,
+  note text,
+  before jsonb,
+  after jsonb not null,
+  created_at timestamptz not null default now()
+);
+comment on table public.holding_changes is 'Every change to a holding, with the whole row before and after. Written only by holding_change().';
+create index holding_changes_holding on public.holding_changes (holding_id, created_at desc);
+
+create table public.holding_alerts (
+  holding_id uuid primary key references public.holdings(id) on delete cascade,
+  owner_id uuid not null references auth.users(id),
+  status text not null check (status in ('clear','caution','danger')),
+  price numeric,
+  emailed_at timestamptz,
+  checked_at timestamptz not null default now()
+);
+comment on table public.holding_alerts is 'The danger status last emailed for each long, so one crossing sends one email.';
+
+do $$
+declare t text;
+begin
+  foreach t in array array['market_assets','asset_prices','holdings','holding_changes','holding_alerts'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('create policy %I on public.%I for select to authenticated using (owner_id = (select auth.uid()))', t || '_owner_read', t);
+    execute format('revoke all on public.%I from anon, authenticated, service_role', t);
+    execute format('grant select on public.%I to authenticated, service_role', t);
+  end loop;
+  foreach t in array array['market_assets','asset_prices','holding_alerts'] loop
+    execute format('grant insert, update, delete on public.%I to service_role', t);
+  end loop;
+  foreach t in array array['market_assets','asset_prices','holdings'] loop
+    execute format('create trigger %I before update on public.%I for each row execute function public.life_touch_updated_at()', t || '_touch', t);
+  end loop;
+end $$;
+
+-- The one way to change a holding.
+--   open    a new position; p_set holds its columns, with "symbol" for the asset
+--   buy     p_quantity more, at p_price each
+--   sell    p_quantity less, at p_price each; the cost shrinks in proportion
+--   close   all of it sold, at p_price each
+--   update  p_set only: corrections, a new wipeout price, undoing a mistake
+-- p_set can go along with a buy or sell, for a long's new margin and wipeout price.
+create or replace function public.holding_change(
+  p_owner uuid, p_slug text, p_kind text, p_set jsonb default '{}',
+  p_quantity numeric default null, p_price numeric default null, p_fee numeric default 0,
+  p_on date default null, p_note text default null
+) returns public.holdings language plpgsql security definer set search_path = '' as $$
+declare
+  allowed constant text[] := array['account','kind','quantity','entry_price','cost','breakeven_price','leverage','margin','wipeout_price','wipeout_checked_on','caution_below','danger_below','opened_on','closed_on'];
+  old_row public.holdings;
+  h public.holdings;
+  v_set jsonb := coalesce(p_set, '{}');
+  v_on date := coalesce(p_on, (now() at time zone 'UTC')::date);
+  v_fee numeric := coalesce(p_fee, 0);
+  v_bad text;
+begin
+  if p_kind is null or p_kind not in ('open','buy','sell','close','update') then raise exception 'Unknown kind of change: %', p_kind; end if;
+  select string_agg(k, ', ') into v_bad from jsonb_object_keys(v_set) k where k <> all(allowed) and not (p_kind = 'open' and k = 'symbol');
+  if v_bad is not null then raise exception 'Cannot set: %', v_bad; end if;
+  if v_set ? 'wipeout_price' and not v_set ? 'wipeout_checked_on' then v_set := v_set || jsonb_build_object('wipeout_checked_on', v_on); end if;
+
+  if p_kind = 'open' then
+    h := jsonb_populate_record(null::public.holdings, v_set);
+    h.id := gen_random_uuid(); h.owner_id := p_owner; h.slug := p_slug;
+    h.created_at := now(); h.updated_at := now();
+    select a.id into h.asset_id from public.market_assets a where a.owner_id = p_owner and a.symbol = v_set->>'symbol';
+    if h.asset_id is null then raise exception 'No market_assets row for %', v_set->>'symbol'; end if;
+    insert into public.holdings select h.*;
+  else
+    select * into old_row from public.holdings where owner_id = p_owner and slug = p_slug for update;
+    if not found then raise exception 'No holding called %', p_slug; end if;
+    if old_row.closed_on is not null and p_kind <> 'update' then raise exception '% is already closed', p_slug; end if;
+    h := old_row;
+    if p_kind in ('buy','sell') then
+      if p_quantity is null or p_quantity <= 0 then raise exception 'A % needs a quantity above 0', p_kind; end if;
+      if h.kind <> 'cash' and (p_price is null or p_price <= 0) then raise exception 'A % needs a price', p_kind; end if;
+      if h.kind = 'long' and not (v_set ? 'wipeout_price' and v_set ? 'margin') then raise exception 'Changing the size of a long needs its new margin and wipeout_price'; end if;
+    end if;
+    if p_kind = 'buy' then
+      if h.kind <> 'cash' then
+        h.entry_price := (old_row.quantity * old_row.entry_price + p_quantity * p_price) / (old_row.quantity + p_quantity);
+        h.cost := old_row.cost + p_quantity * p_price + v_fee;
+      end if;
+      h.quantity := old_row.quantity + p_quantity;
+    elsif p_kind = 'sell' then
+      if p_quantity >= old_row.quantity then raise exception 'Only % held; use close to sell all of it', old_row.quantity; end if;
+      h.quantity := old_row.quantity - p_quantity;
+      h.cost := old_row.cost * h.quantity / old_row.quantity;
+    elsif p_kind = 'close' then
+      if h.kind <> 'cash' and (p_price is null or p_price <= 0) then raise exception 'A close needs a price'; end if;
+      h.closed_on := v_on;
+    end if;
+    h := jsonb_populate_record(h, v_set);
+    update public.holdings set
+      account = h.account, kind = h.kind, quantity = h.quantity, entry_price = h.entry_price, cost = h.cost,
+      breakeven_price = h.breakeven_price, leverage = h.leverage, margin = h.margin, wipeout_price = h.wipeout_price,
+      wipeout_checked_on = h.wipeout_checked_on, caution_below = h.caution_below, danger_below = h.danger_below,
+      opened_on = h.opened_on, closed_on = h.closed_on
+    where id = old_row.id;
+  end if;
+
+  select * into h from public.holdings where owner_id = p_owner and slug = p_slug;
+  insert into public.holding_changes (owner_id, holding_id, kind, happened_on, quantity, price, fee, note, before, after)
+  values (p_owner, h.id, p_kind, v_on, case when p_kind = 'close' then old_row.quantity when p_kind = 'open' then h.quantity else p_quantity end,
+    coalesce(p_price, case when p_kind = 'open' then h.entry_price end), nullif(v_fee, 0), p_note,
+    case when p_kind = 'open' then null else to_jsonb(old_row) end, to_jsonb(h));
+  return h;
+end $$;
+revoke all on function public.holding_change(uuid, text, text, jsonb, numeric, numeric, numeric, date, text) from public, anon, authenticated;
+grant execute on function public.holding_change(uuid, text, text, jsonb, numeric, numeric, numeric, date, text) to service_role;
+
+-- ===================================================== 20261229000000_food_adjustments.sql
+
+-- Adjusting a food in plain words (docs/plans/adjust-food-with-ai.html).
+-- "I only ate half the rice" changes the row's own numbers, and the row keeps
+-- what was said and what it held before, so it can be undone. A food can also
+-- carry an adjustment to apply every time it is logged.
+-- Both are optional and owner-scoped by the tables' existing policies. The
+-- food_log trigger already follows the row's numbers, so totals need nothing.
+
+alter table public.food_log
+  add column if not exists adjustment jsonb
+  check (adjustment is null or (jsonb_typeof(adjustment) = 'object' and adjustment ? 'note' and adjustment ? 'base'));
+comment on column public.food_log.adjustment is
+  'What I changed about this food: {note, base: {servings, kcal, protein_g, carbs_g, fat_g}}. base is the row before the change, for Undo. Null when eaten as logged.';
+
+alter table public.foods
+  add column if not exists habit jsonb
+  check (habit is null or (jsonb_typeof(habit) = 'object' and habit ? 'note' and habit ? 'delta'));
+comment on column public.foods.habit is
+  'An adjustment to apply every time I log this food: {note, delta: {kcal, protein_g, carbs_g, fat_g}}, per serving, e.g. half the rice off. Null for none.';
+
+-- ===================================================== 20261230000000_long_without_wipeout.sql
+
+-- A long can have no wipeout price: on cross margin, the exchange shows none
+-- while the rest of the account would cover the whole loss. Then it has no
+-- warning lines either. With a wipeout price, both lines are still required.
+
+do $$
+declare c text;
+begin
+  select conname into strict c from pg_constraint
+  where conrelid = 'public.holdings'::regclass and contype = 'c' and pg_get_constraintdef(oid) like '%danger_below > wipeout_price%';
+  execute format('alter table public.holdings drop constraint %I', c);
+end $$;
+
+alter table public.holdings add constraint holdings_long_complete check (
+  kind <> 'long' or (
+    entry_price is not null and margin is not null and (
+      (wipeout_price is null and caution_below is null and danger_below is null)
+      or (wipeout_price is not null and caution_below is not null and danger_below is not null
+          and caution_below > danger_below and danger_below > wipeout_price)
+    )
+  )
+);
+comment on column public.holdings.wipeout_price is 'Longs: the price at which the exchange closes the bet. Copied from the exchange; it moves with the collateral. Null when the exchange shows none.';
+
+-- ===================================================== 20261230100000_chart_page.sql
+
+-- The chart page (docs/plans/investment-charts.html): lines I draw on a chart,
+-- and two more numbers copied from Bybit for a long, its stop and its
+-- maintenance margin, each with the day it was copied.
+
+create table public.chart_drawings (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null default auth.uid() references auth.users(id),
+  asset_id uuid not null references public.market_assets(id) on delete cascade,
+  kind text not null check (kind in ('trend','level')),
+  t1 timestamptz,
+  p1 numeric not null check (p1 > 0),
+  t2 timestamptz,
+  p2 numeric check (p2 > 0),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  check ((kind = 'level' and t1 is null and t2 is null and p2 is null) or (kind = 'trend' and t1 is not null and t2 is not null and p2 is not null))
+);
+comment on table public.chart_drawings is 'Lines I drew on a chart. Tied to a date and a price, so they show on every timeframe.';
+comment on column public.chart_drawings.kind is 'trend: a line between two points. level: a flat line at one price, p1.';
+create index chart_drawings_asset on public.chart_drawings (owner_id, asset_id);
+
+alter table public.chart_drawings enable row level security;
+-- The name drawn on has to be the owner's too.
+create policy chart_drawings_owner on public.chart_drawings for all to authenticated
+  using (owner_id = (select auth.uid()))
+  with check (owner_id = (select auth.uid()) and exists (select 1 from public.market_assets a where a.id = asset_id and a.owner_id = (select auth.uid())));
+revoke all on public.chart_drawings from anon, authenticated, service_role;
+grant select, insert, delete on public.chart_drawings to authenticated;
+
+alter table public.holdings
+  add column maintenance_margin numeric check (maintenance_margin >= 0),
+  add column margin_checked_on date,
+  add column stop_price numeric check (stop_price > 0),
+  add column stop_checked_on date;
+comment on column public.holdings.maintenance_margin is 'Longs: what the exchange needs the position to keep (MM). Copied from the exchange; it moves with the price.';
+comment on column public.holdings.margin_checked_on is 'When margin and maintenance_margin were copied.';
+comment on column public.holdings.stop_price is 'Longs: the stop-loss set on the exchange. A copy: moving or cancelling it there does not change it here.';
+comment on column public.holdings.stop_checked_on is 'When stop_price was copied.';
+
+-- holding_change() as it was, plus the four new columns.
+create or replace function public.holding_change(
+  p_owner uuid, p_slug text, p_kind text, p_set jsonb default '{}',
+  p_quantity numeric default null, p_price numeric default null, p_fee numeric default 0,
+  p_on date default null, p_note text default null
+) returns public.holdings language plpgsql security definer set search_path = '' as $$
+declare
+  allowed constant text[] := array['account','kind','quantity','entry_price','cost','breakeven_price','leverage','margin','wipeout_price','wipeout_checked_on','caution_below','danger_below','opened_on','closed_on','maintenance_margin','margin_checked_on','stop_price','stop_checked_on'];
+  old_row public.holdings;
+  h public.holdings;
+  v_set jsonb := coalesce(p_set, '{}');
+  v_on date := coalesce(p_on, (now() at time zone 'UTC')::date);
+  v_fee numeric := coalesce(p_fee, 0);
+  v_bad text;
+begin
+  if p_kind is null or p_kind not in ('open','buy','sell','close','update') then raise exception 'Unknown kind of change: %', p_kind; end if;
+  select string_agg(k, ', ') into v_bad from jsonb_object_keys(v_set) k where k <> all(allowed) and not (p_kind = 'open' and k = 'symbol');
+  if v_bad is not null then raise exception 'Cannot set: %', v_bad; end if;
+  if v_set ? 'wipeout_price' and not v_set ? 'wipeout_checked_on' then v_set := v_set || jsonb_build_object('wipeout_checked_on', v_on); end if;
+  if (v_set ? 'margin' or v_set ? 'maintenance_margin') and not v_set ? 'margin_checked_on' then v_set := v_set || jsonb_build_object('margin_checked_on', v_on); end if;
+  if v_set ? 'stop_price' and not v_set ? 'stop_checked_on' then v_set := v_set || jsonb_build_object('stop_checked_on', v_on); end if;
+  -- A new margin makes the old maintenance margin wrong, and it would share the new date.
+  if v_set ? 'margin' and not v_set ? 'maintenance_margin' then v_set := v_set || '{"maintenance_margin":null}'; end if;
+
+  if p_kind = 'open' then
+    h := jsonb_populate_record(null::public.holdings, v_set);
+    h.id := gen_random_uuid(); h.owner_id := p_owner; h.slug := p_slug;
+    h.created_at := now(); h.updated_at := now();
+    select a.id into h.asset_id from public.market_assets a where a.owner_id = p_owner and a.symbol = v_set->>'symbol';
+    if h.asset_id is null then raise exception 'No market_assets row for %', v_set->>'symbol'; end if;
+    insert into public.holdings select h.*;
+  else
+    select * into old_row from public.holdings where owner_id = p_owner and slug = p_slug for update;
+    if not found then raise exception 'No holding called %', p_slug; end if;
+    if old_row.closed_on is not null and p_kind <> 'update' then raise exception '% is already closed', p_slug; end if;
+    h := old_row;
+    if p_kind in ('buy','sell') then
+      if p_quantity is null or p_quantity <= 0 then raise exception 'A % needs a quantity above 0', p_kind; end if;
+      if h.kind <> 'cash' and (p_price is null or p_price <= 0) then raise exception 'A % needs a price', p_kind; end if;
+      if h.kind = 'long' and not (v_set ? 'wipeout_price' and v_set ? 'margin') then raise exception 'Changing the size of a long needs its new margin and wipeout_price'; end if;
+    end if;
+    if p_kind = 'buy' then
+      if h.kind <> 'cash' then
+        h.entry_price := (old_row.quantity * old_row.entry_price + p_quantity * p_price) / (old_row.quantity + p_quantity);
+        h.cost := old_row.cost + p_quantity * p_price + v_fee;
+      end if;
+      h.quantity := old_row.quantity + p_quantity;
+    elsif p_kind = 'sell' then
+      if p_quantity >= old_row.quantity then raise exception 'Only % held; use close to sell all of it', old_row.quantity; end if;
+      h.quantity := old_row.quantity - p_quantity;
+      h.cost := old_row.cost * h.quantity / old_row.quantity;
+    elsif p_kind = 'close' then
+      if h.kind <> 'cash' and (p_price is null or p_price <= 0) then raise exception 'A close needs a price'; end if;
+      h.closed_on := v_on;
+    end if;
+    h := jsonb_populate_record(h, v_set);
+    update public.holdings set
+      account = h.account, kind = h.kind, quantity = h.quantity, entry_price = h.entry_price, cost = h.cost,
+      breakeven_price = h.breakeven_price, leverage = h.leverage, margin = h.margin, wipeout_price = h.wipeout_price,
+      wipeout_checked_on = h.wipeout_checked_on, caution_below = h.caution_below, danger_below = h.danger_below,
+      opened_on = h.opened_on, closed_on = h.closed_on,
+      maintenance_margin = h.maintenance_margin, margin_checked_on = h.margin_checked_on, stop_price = h.stop_price, stop_checked_on = h.stop_checked_on
+    where id = old_row.id;
+  end if;
+
+  select * into h from public.holdings where owner_id = p_owner and slug = p_slug;
+  insert into public.holding_changes (owner_id, holding_id, kind, happened_on, quantity, price, fee, note, before, after)
+  values (p_owner, h.id, p_kind, v_on, case when p_kind = 'close' then old_row.quantity when p_kind = 'open' then h.quantity else p_quantity end,
+    coalesce(p_price, case when p_kind = 'open' then h.entry_price end), nullif(v_fee, 0), p_note,
+    case when p_kind = 'open' then null else to_jsonb(old_row) end, to_jsonb(h));
+  return h;
+end $$;
+
+notify pgrst, 'reload schema';

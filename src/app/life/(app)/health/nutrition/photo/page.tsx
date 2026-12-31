@@ -6,7 +6,6 @@ import { isDateKey } from '@/lib/life/journal';
 import { localToday } from '@/lib/life/metrics';
 import { lifeTimeZone } from '@/lib/life/profile';
 import { MEAL_LABEL, isMeal, mealForHour, type Meal } from '@/lib/life/nutrition';
-import { logPhotoItems, readFood } from '../actions';
 
 export const metadata: Metadata = { title: 'Describe or photo', robots: { index: false, follow: false } };
 export const maxDuration = 60;
@@ -28,7 +27,7 @@ export default async function PhotoPage({ searchParams }: { searchParams: Promis
         <Link href={back} className="life-btn" aria-label="Back">‹</Link>
         <h1 className="life-page-title">Describe · {MEAL_LABEL[meal]}</h1>
       </header>
-      <PhotoLog readAction={readFood} logAction={logPhotoItems} meal={meal} date={date} />
+      <PhotoLog meal={meal} date={date} back={date === today ? BASE : `${BASE}?date=${date}`} />
     </div>
   );
 }

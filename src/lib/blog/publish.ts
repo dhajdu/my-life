@@ -51,7 +51,7 @@ export function postVersion(p: VersionParts): string {
 
 const MIN_WORDS = 600;
 const MIN_INTERNAL_LINKS = 2;
-const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+export const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const INTERNAL_LINK = /href="\/blog\/([a-z0-9-]+)/g;
 
 export const readableText = (md: string) =>

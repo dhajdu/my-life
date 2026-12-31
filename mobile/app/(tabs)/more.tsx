@@ -6,6 +6,7 @@ import * as Haptics from "expo-haptics";
 import { GROUPS, SECTIONS } from "@/sections";
 import { getPins, setPin } from "@/lib/pins";
 import { supabase } from "@/auth/supabase";
+import { forgetPush } from "@/lib/push";
 import { useToast } from "@/toast";
 import { C, Card, Muted, Screen } from "@/ui";
 import { glow, N } from "@/neon";
@@ -124,7 +125,7 @@ export default function More() {
               {SECTIONS.filter((x) => x.group === g).map((it, i, all) => row(it, i < all.length - 1))}
             </Card>
           ))}
-          <Pressable onPress={() => supabase().auth.signOut()} style={{ marginTop: 20, alignItems: "center" }}>
+          <Pressable onPress={() => forgetPush().catch(() => undefined).finally(() => supabase().auth.signOut())} style={{ marginTop: 20, alignItems: "center" }}>
             <Text style={{ color: C.magenta, fontWeight: "600" }}>Sign out</Text>
           </Pressable>
         </>

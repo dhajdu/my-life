@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { Pressable, RefreshControl, ScrollView, Text, TextInput, View } from "react-native";
+import { Linking, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from "react-native";
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { supabase } from "@/auth/supabase";
@@ -8,6 +8,7 @@ import {
   doneByDay, entryFields, getDayNumber, getEntry, getRoutine, getWeekGoals, isDateKey, saveDay, weekStart,
   type DayFields, type JournalEntry, type RoutineStep, type WeekGoal,
 } from "@/lib/journal";
+import { readingFor, type Reading } from "@shared/readings";
 import { SLUG, setValue } from "@/lib/metrics";
 import { EditField } from "@/Editor";
 import { useToast } from "@/toast";
@@ -17,7 +18,8 @@ import { C, Card, Err, fmt, Loading, Muted, s, Stat } from "@/ui";
 const GRAT = ["I am grateful for…", "I am looking forward to…", "I feel good about…"];
 
 // One journal day, as /life/journal/[date]: the foundation (weight and Whoop),
-// the One Thing for health and business beside this week's commitments,
+// the One Thing for health and business beside this week's commitments, the
+// day's two short readings (src/lib/life/shared/readings.ts),
 // morning gratitude and No Holds Barred (each reads first, opens a full-screen
 // editor on tap and saves on Save), then the little things: Today, Upcoming
 // and Done (src/Todos.tsx).
@@ -111,6 +113,7 @@ export default function JournalDay() {
   const most = Math.max(1, ...perDay.values());
   const monthTotal = [...perDay.values()].reduce((a, b) => a + b, 0);
   const fromNotion = !!entry && !entry.fields;
+  const reading = readingFor(date);
   const g = f?.gratitude ?? ["", "", ""];
 
   return (
@@ -167,6 +170,8 @@ export default function JournalDay() {
               );
             })}
           </Card>
+
+          {reading ? <DailyReading reading={reading} /> : null}
 
           <Card title="Morning gratitude">
             {[0, 1, 2].map((i) => (
@@ -233,4 +238,27 @@ function bySlug(rows: unknown): Record<string, number> {
 
 function Label({ text, color }: { text: string; color: string }) {
   return <Text style={{ color, fontSize: 12, fontWeight: "700", marginTop: 8, marginBottom: 4 }}>{text}</Text>;
+}
+
+// One passage on power and one true dog story, the same pair as the website.
+function DailyReading({ reading: { law, power, dog } }: { reading: Reading }) {
+  const para = { color: C.text, fontSize: 16, lineHeight: 24, marginBottom: 10 };
+  return (
+    <>
+      <Card>
+        <Text style={{ color: C.blue, fontSize: 13, fontWeight: "700" }}>Power · Law {law}</Text>
+        <Text accessibilityRole="header" style={{ color: C.navy, fontSize: 19, fontWeight: "800", marginTop: 4, marginBottom: 8 }}>{power.title}</Text>
+        {power.body.map((p) => <Text key={p} style={para}>{p}</Text>)}
+        <Text style={{ color: C.mintInk, fontSize: 16, lineHeight: 24, fontWeight: "600" }}>{power.tryIt}</Text>
+      </Card>
+      <Card>
+        <Text style={{ color: C.magenta, fontSize: 13, fontWeight: "700" }}>The dog did that</Text>
+        <Text accessibilityRole="header" style={{ color: C.navy, fontSize: 19, fontWeight: "800", marginTop: 4, marginBottom: 8 }}>{dog.title}</Text>
+        {dog.body.map((p) => <Text key={p} style={para}>{p}</Text>)}
+        <Pressable accessibilityRole="link" hitSlop={10} onPress={() => Linking.openURL(dog.url).catch(() => undefined)}>
+          <Text style={{ color: C.muted, fontSize: 14 }}>True story, {dog.year}. <Text style={{ color: C.blue, fontWeight: "600" }}>Read it at {dog.source}</Text></Text>
+        </Pressable>
+      </Card>
+    </>
+  );
 }

@@ -27,6 +27,10 @@ Both run from GitHub > Actions:
 
 An update reaches only builds with the same `version` in `app.config.ts`. If you add or upgrade a native package, raise `version` and run a build, not an update. Otherwise an update can crash the installed app on launch.
 
+## Notifications
+
+The app asks once to send notifications. They are used only for the Investments warning (`docs/investments.md`). EAS adds the push capability and key when you run a build; if it asks, say yes. In App Store Connect terms this is the Push Notifications capability on your bundle id.
+
 ## How it shares code with the website
 
 `src/lib/life/shared/` (at the repo root) holds pure modules the website and the app both use. The app imports them as `@shared/*`. Keep them free of `server-only`, Next and Node imports; `npm run typecheck` here fails if one creeps in.

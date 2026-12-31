@@ -11,13 +11,20 @@ export const maxDuration = 60;
 export async function POST(request: Request) {
   const ctx = await getOwnerContext();
   if (!ctx) return Response.json({ error: 'Not signed in.' }, { status: 401 });
-  const body = (await request.json().catch(() => null)) as { description?: unknown; photo?: unknown; photos?: unknown } | null;
+  const body = (await request.json().catch(() => null)) as { description?: unknown; meal?: unknown; date?: unknown; adjust?: unknown; only?: unknown; guesses?: unknown; photo?: unknown; photos?: unknown } | null;
   const fd = new FormData();
   if (typeof body?.description === 'string') fd.set('description', body.description);
+  // With the meal and date, a description can also change what's logged there.
+  if (typeof body?.meal === 'string') fd.set('meal', body.meal);
+  if (typeof body?.date === 'string') fd.set('date', body.date);
+  // Adjusting: about one entry (only), or guesses not logged yet (guesses).
+  if (body?.adjust === true) fd.set('adjust', 'on');
+  if (typeof body?.only === 'string') fd.set('only', body.only);
+  if (Array.isArray(body?.guesses)) fd.set('guesses', JSON.stringify(body.guesses));
   for (const p of Array.isArray(body?.photos) ? body.photos : [body?.photo]) {
     if (typeof p === 'string') fd.append('photo', new File([Buffer.from(p, 'base64')], 'food.jpg', { type: 'image/jpeg' }));
   }
-  const { items, note, error } = await readFood({ items: [], note: null, error: null, readId: null }, fd);
+  const { items, changes, note, error } = await readFood({ items: [], changes: [], note: null, error: null, readId: null }, fd);
   if (error) return Response.json({ error }, { status: 422 });
-  return Response.json({ items, note, photoPath: items.find((i) => i.photo_path)?.photo_path ?? null });
+  return Response.json({ items, changes, note, photoPath: items.find((i) => i.photo_path)?.photo_path ?? null });
 }

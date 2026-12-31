@@ -4,16 +4,19 @@
 import * as Crypto from "expo-crypto";
 import { supabase } from "@/auth/supabase";
 import { budgetOn, macroGrams, MEALS, scale, sum, type Food, type MacroPreset, type LogRow, type Meal, type Macros, type Target } from "@shared/nutrition-math";
+import { adjustRow, applyDelta, habitFrom, logValues, toAdjustment, toHabit, type FoodChange, type Habit } from "@shared/food-adjust";
 import { api } from "./api";
 import { OFF_FIELDS, toOffFood, type OffFood, type OffProduct } from "@shared/off";
 
 export { MEALS, MEAL_LABEL, mealForHour, servingLabel, fmtQty, MACRO_PRESETS, presetOf, macroStatus } from "@shared/nutrition-math";
+export { applyDelta, perServing } from "@shared/food-adjust";
+export type { FoodChange, Habit } from "@shared/food-adjust";
 export { foodIcon, photosOf } from "@shared/food-look";
 export type { MacroPreset, MacroKey } from "@shared/nutrition-math";
 export type { Food, LogRow, Meal, Macros, Target, OffFood };
 
-const FOOD_COLUMNS = "id, name, brand, serving_qty, serving_unit, serving_grams, kcal, protein_g, carbs_g, fat_g, fiber_g, source, use_count";
-const LOG_COLUMNS = "id, eaten_on, meal, food_id, name, servings, kcal, protein_g, carbs_g, fat_g, photo_path, created_at";
+const FOOD_COLUMNS = "id, name, brand, serving_qty, serving_unit, serving_grams, kcal, protein_g, carbs_g, fat_g, fiber_g, source, use_count, habit";
+const LOG_COLUMNS = "id, eaten_on, meal, food_id, name, servings, kcal, protein_g, carbs_g, fat_g, photo_path, created_at, adjustment, foods(habit)";
 const n = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 
 function toFood(r: Record<string, unknown>): Food {
@@ -31,6 +34,7 @@ function toFood(r: Record<string, unknown>): Food {
     fiber_g: n(r.fiber_g),
     source: r.source as Food["source"],
     use_count: Number(r.use_count ?? 0),
+    habit: toHabit(r.habit),
   };
 }
 
@@ -48,6 +52,8 @@ function toLog(r: Record<string, unknown>): LogRow {
     fat_g: Number(r.fat_g),
     photo_path: (r.photo_path as string | null) ?? null,
     created_at: r.created_at as string,
+    adjustment: toAdjustment(r.adjustment),
+    habit: toHabit((r.foods as { habit?: unknown } | null)?.habit),
   };
 }
 
@@ -199,11 +205,12 @@ export async function addManualFood(input: { name: string; serving_qty: number; 
   return toFood(data);
 }
 
-export async function logFood(food: Food, date: string, meal: Meal, servings: number): Promise<void> {
-  const s = scale(food, servings);
+// Logs a food, with whatever I always change about it unless habit is null.
+export async function logFood(food: Food, date: string, meal: Meal, servings: number, habit: Habit | null = food.habit): Promise<void> {
+  const s = { ...scale(food, servings), ...logValues(food, servings, habit) };
   const { error } = await supabase()
     .from("food_log")
-    .insert({ id: Crypto.randomUUID(), eaten_on: date, meal, food_id: food.id, name: food.name, servings, ...s, created_via: "mobile" });
+    .insert({ id: Crypto.randomUUID(), eaten_on: date, meal, food_id: food.id, name: food.name, ...s, created_via: "mobile" });
   if (error) throw new Error(error.message);
 }
 
@@ -212,18 +219,67 @@ export async function deleteLog(id: string): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
+// Clears a whole meal: every food logged in it, in one go.
+export async function deleteLogs(ids: string[]): Promise<void> {
+  if (!ids.length) return;
+  const { error } = await supabase().from("food_log").delete().in("id", ids);
+  if (error) throw new Error(error.message);
+}
+
 // ===== Describe or photo =====
 
 // Claude's guess at one food, for the whole portion (servings included).
-export type Guess = Macros & { name: string; portion: string; match_food_id: string | null; servings: number; confidence: number; photo_path: string | null };
-export type FoodRead = { items: Guess[]; note: string | null };
+export type Guess = Macros & { name: string; portion: string; match_food_id: string | null; servings: number; confidence: number; photo_path: string | null; adjust?: Habit | null };
+export type FoodRead = { items: Guess[]; changes?: FoodChange[]; note: string | null };
 
-export const readFood = (input: { description: string } | { photos: string[] }) => api<FoodRead>("/api/life/nutrition/read", input);
+// A description sent with its meal and date can also change what's logged there
+// ("I only ate half the rice"). `adjust` says it's only about food that's
+// already there: the meal's, one entry's (`only`), or guesses I haven't added yet.
+type Reviewed = Macros & { id: string; name: string; servings: number; already: string | null };
+export const readFood = (input: { description: string; meal: Meal; date: string; adjust?: true; only?: string } | { description: string; adjust: true; guesses: Reviewed[] } | { photos: string[] }) => api<FoodRead>("/api/life/nutrition/read", input);
+
+// Saves the changes I kept, as the website does (saveChanges): each row takes
+// its new numbers and remembers what it was, a removed one goes, and "every
+// time" is kept on the food itself.
+export async function applyChanges(changes: (FoodChange & { repeat?: boolean })[]): Promise<void> {
+  const db = supabase();
+  for (const c of changes) {
+    if (c.servings === 0) {
+      await deleteLog(c.log_id);
+      continue;
+    }
+    const { data, error: rErr } = await db.from("food_log").select(LOG_COLUMNS).eq("id", c.log_id).maybeSingle();
+    if (rErr) throw new Error(rErr.message);
+    if (!data) throw new Error("That food is no longer in the log.");
+    const row = toLog(data);
+    const next = adjustRow(row, c);
+    const { error } = await db.from("food_log").update(next).eq("id", row.id);
+    if (error) throw new Error(error.message);
+    if (c.repeat && row.food_id && next.adjustment) {
+      const { error: hErr } = await db.from("foods").update({ habit: habitFrom(next.adjustment, next) }).eq("id", row.food_id);
+      if (hErr) throw new Error(hErr.message);
+    }
+  }
+}
+
+// Puts an adjusted food back to the full portion.
+export async function undoAdjustment(row: LogRow): Promise<void> {
+  if (!row.adjustment) return;
+  const { servings, kcal, protein_g, carbs_g, fat_g } = row.adjustment.base;
+  const { error } = await supabase().from("food_log").update({ servings, kcal, protein_g, carbs_g, fat_g, adjustment: null }).eq("id", row.id);
+  if (error) throw new Error(error.message);
+}
+
+// Stops changing a food every time I log it. What's logged stays as it is.
+export async function stopHabit(foodId: string): Promise<void> {
+  const { error } = await supabase().from("foods").update({ habit: null }).eq("id", foodId);
+  if (error) throw new Error(error.message);
+}
 
 // Logs the guesses I kept, as the website does (logPhotoItems): a matched one
 // logs my library food; a new one joins my library first, one serving being the
 // portion seen or described. Each keeps the photo that shows it. `per` is one serving's nutrients.
-export async function logGuesses(picks: { name: string; portion: string; match_food_id: string | null; servings: number; photo_path: string | null; per: Macros }[], date: string, meal: Meal): Promise<void> {
+export async function logGuesses(picks: { name: string; portion: string; match_food_id: string | null; servings: number; photo_path: string | null; per: Macros; adjust?: Habit | null }[], date: string, meal: Meal): Promise<void> {
   const db = supabase();
   const ids = picks.flatMap((p) => (p.match_food_id ? [p.match_food_id] : []));
   const { data, error } = ids.length ? await db.from("foods").select(FOOD_COLUMNS).in("id", ids) : { data: [], error: null };
@@ -232,13 +288,13 @@ export async function logGuesses(picks: { name: string; portion: string; match_f
   const r1 = (v: number) => Math.round(v * 10) / 10;
   const added: Record<string, unknown>[] = [];
   const rows = picks.map((p) => {
-    const base = { id: Crypto.randomUUID(), eaten_on: date, meal, servings: p.servings, photo_path: p.photo_path, created_via: "mobile" };
+    const base = { id: Crypto.randomUUID(), eaten_on: date, meal, photo_path: p.photo_path, created_via: "mobile" };
     const food = p.match_food_id ? mine.get(p.match_food_id) : undefined;
-    if (food) return { ...base, food_id: food.id, name: food.name, ...scale(food, p.servings) };
+    if (food) return { ...base, food_id: food.id, name: food.name, ...scale(food, p.servings), ...logValues(food, p.servings, p.adjust ?? null) };
     const per = { kcal: r1(p.per.kcal), protein_g: r1(p.per.protein_g), carbs_g: r1(p.per.carbs_g), fat_g: r1(p.per.fat_g) };
     const id = Crypto.randomUUID();
     added.push({ id, name: p.name, serving_qty: 1, serving_unit: p.portion.trim().slice(0, 40) || "portion", ...per, source: p.photo_path ? "photo" : "manual" });
-    return { ...base, food_id: id, name: p.name, ...scale({ ...per, fiber_g: null }, p.servings) };
+    return { ...base, food_id: id, name: p.name, fiber_g: null, ...logValues(per, p.servings, p.adjust ?? null) };
   });
   if (added.length) {
     const { error: fErr } = await db.from("foods").insert(added);

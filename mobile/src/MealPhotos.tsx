@@ -1,4 +1,4 @@
-// My meal photos, as on the website: a
+// My meal photos, as on the website (docs/plans/food-photos-mockup.html): a
 // banner across the top of a meal card, round thumbnails on its foods, square
 // tiles for the week, and a full-screen viewer that swipes between photos.
 import { useState } from "react";
