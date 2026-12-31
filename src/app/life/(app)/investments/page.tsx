@@ -13,22 +13,14 @@ import { pushTokens } from '@/lib/life/shared/push-tokens';
 import { localToday } from '@/lib/life/metrics';
 import {
   DANGER_WORD, STALE_MS, amount, chartHref, chartName, danger, dropToWipeout, marketOpen, money, signedMoney, signedPct, totals,
-  type Account, type Asset, type Position, type Price,
+  accountName, byAccount, type Asset, type Position, type Price,
 } from '@/lib/life/shared/investments-math';
 
 export const metadata: Metadata = { title: 'Investments', robots: { index: false, follow: false } };
 
-const ACCOUNTS: [Account, string][] = [['robinhood', 'Robinhood stocks'], ['coinbase', 'Coinbase'], ['bybit', 'Bybit trading account']];
 const MARK = { clear: '✓', caution: '!', danger: '▲' } as const;
 
-// The mix's groups, in the order their colours were checked.
-function groupOf(p: Position): number | null {
-  if (p.kind === 'long') return null;
-  if (p.kind === 'stock') return 0;
-  if (p.kind === 'cash') return 1;
-  return p.account === 'coinbase' ? 2 : 3;
-}
-const holdingLabel = (p: Position) => (p.kind === 'long' ? `${p.asset.symbol} long` : p.kind === 'coin' && p.account === 'coinbase' ? `${p.asset.symbol} on Coinbase` : p.asset.symbol);
+const list = (names: string[], type: 'conjunction' | 'disjunction' = 'conjunction') => new Intl.ListFormat('en', { type }).format(names);
 
 // "Stocks: market closed, last close Fri, Dec 25, 1:00 PM EST. Crypto: Mon, Dec 28, 10:15 AM EST."
 function freshness(assets: Asset[], prices: Map<string, Price>, now: number): string {
@@ -73,14 +65,31 @@ export default async function InvestmentsPage() {
   // account would cover the whole loss: nothing to warn about, or to count down to.
   const risky = longs.filter((p) => p.wipeout_price !== null);
   const safe = longs.filter((p) => p.wipeout_price === null);
-  const theLongs = longs.length > 1 ? 'the longs' : 'the long';
-  const namesOf = (ps: Position[], word: 'and' | 'or' = 'and') => new Intl.ListFormat('en', { type: word === 'and' ? 'conjunction' : 'disjunction' }).format(ps.map((p) => p.asset.symbol));
+  const accounts = byAccount(positions);
+  const accountOf = (p: Position) => accounts.find((a) => a.account === p.account)!;
+  // Cash and coins in an account with a long stand behind it.
+  const backs = (p: Position) => (p.kind === 'cash' || p.kind === 'coin') && accountOf(p).hasLong;
+  const theLongs = (p: Position) => (accountOf(p).positions.filter((x) => x.kind === 'long').length > 1 ? 'the longs' : 'the long');
+  const namesOf = (ps: Position[], word: 'and' | 'or' = 'and') => list(ps.map((p) => p.asset.symbol), word === 'and' ? 'conjunction' : 'disjunction');
   const missing = [...new Set(positions.filter((p) => p.price === null).map((p) => p.asset.symbol))];
   const heldAssets = [...new Map(positions.map((p) => [p.asset.id, p.asset])).values()];
 
+  // The mix's groups, in the order their colours were checked: stocks, cash,
+  // the coins of the first account that has any, and all other coins.
+  const coinAccounts = accounts.filter((a) => a.positions.some((p) => p.kind === 'coin'));
+  const groupOf = (p: Position): number | null => (p.kind === 'long' ? null : p.kind === 'stock' ? 0 : p.kind === 'cash' ? 1 : p.account === coinAccounts[0].account ? 2 : 3);
   const groupLabel = (g: number) => {
-    const names = [...new Set(positions.filter((p) => groupOf(p) === g).map((p) => p.asset.symbol))].join(', ');
-    return g === 0 ? 'Robinhood stocks' : g === 1 ? `${names} collateral` : g === 2 ? `${names} on Coinbase` : `${names} on Bybit`;
+    const inGroup = positions.filter((p) => groupOf(p) === g);
+    const names = [...new Set(inGroup.map((p) => p.asset.symbol))].join(', ');
+    if (g === 0) return 'Stocks';
+    if (g === 1) return `${names} ${inGroup.every(backs) ? 'collateral' : 'cash'}`;
+    return `${names} on ${list([...new Set(inGroup.map((p) => accountName(p.account)))])}`;
+  };
+  // The account is named where the same thing is held in two places.
+  const holdingLabel = (p: Position) => (p.kind === 'long' ? `${p.asset.symbol} long` : positions.some((x) => x.id !== p.id && x.asset.id === p.asset.id) ? `${p.asset.symbol} on ${accountName(p.account)}` : p.asset.symbol);
+  const setAside = (p: Position) => {
+    const cash = accountOf(p).positions.filter((x) => x.kind === 'cash');
+    return cash.length ? `set aside from ${list(cash.map((x) => x.asset.symbol), 'disjunction')}` : 'set aside';
   };
   const slices: Slice[] = [0, 1, 2, 3].flatMap((g) => {
     const value = positions.filter((p) => groupOf(p) === g).reduce((a, p) => a + (p.value ?? 0), 0);
@@ -95,7 +104,7 @@ export default async function InvestmentsPage() {
       value: p.value!,
       color: p.kind === 'long' ? LONG_COLOR : GROUP_COLOR[groupOf(p)!],
       pct: p.gainPct,
-      note: p.kind === 'long' ? 'set aside from USDC' : p.account === 'bybit' ? `backs ${theLongs}` : '',
+      note: p.kind === 'long' ? setAside(p) : backs(p) ? `backs ${theLongs(p)}` : '',
     }))
     .sort((a, b) => b.value - a.value);
 
@@ -111,24 +120,29 @@ export default async function InvestmentsPage() {
       ) : (
         <>
           <div className="life-inv-kpis">
-            <section className="life-card"><h2>Total tracked</h2><b>{t.total === null ? '—' : money(t.total, 'USD', 2)}</b><p>Stocks and crypto</p></section>
-            <section className="life-card">
-              <h2>Robinhood stocks</h2>
+            <section className="life-card"><h2>Total tracked</h2><b>{t.total === null ? '—' : money(t.total, 'USD', 2)}</b><p>{((s) => s.charAt(0).toUpperCase() + s.slice(1))(list([t.has.stocks && 'stocks', t.has.crypto && 'crypto', t.has.cash && 'cash'].filter((x) => x !== false)))}</p></section>
+            {t.has.stocks && <section className="life-card">
+              <h2>Stocks</h2>
               <b>{t.stocks === null ? '—' : money(t.stocks, 'USD', 2)}</b>
               <p>{stockGain !== null && <span className={stockGain >= 0 ? 'is-up' : 'is-down'}>{signedMoney(stockGain)} ({signedPct((stockGain / t.stocksCost!) * 100)})</span>} {t.stocksCost !== null && `on ${money(t.stocksCost, 'USD', 2)}`}</p>
-            </section>
-            <section className="life-card">
+            </section>}
+            {t.has.crypto && <section className="life-card">
               <h2>Crypto equity</h2>
               <b>{t.crypto === null ? '—' : money(t.crypto, 'USD', 2)}</b>
-              <p>Bybit {t.bybit === null ? '—' : money(t.bybit, 'USD', 2)}, Coinbase {t.coinbase === null ? '—' : money(t.coinbase, 'USD', 2)}</p>
-            </section>
+              <p>{t.cryptoBy.map((c) => `${c.name} ${c.value === null ? '—' : money(c.value, 'USD', 2)}`).join(', ')}</p>
+            </section>}
+            {t.has.cash && <section className="life-card">
+              <h2>Cash</h2>
+              <b>{t.cash === null ? '—' : money(t.cash, 'USD', 2)}</b>
+              <p>In accounts without crypto</p>
+            </section>}
             {risky.map((p) => {
               const d = p.price === null ? null : danger(p.price, p.caution_below!, p.danger_below!);
               return (
                 <section key={p.id} className="life-card">
                   <h2>{p.asset.symbol} margin status</h2>
                   <b className={d ? `is-${d}` : undefined}>{d ? `${MARK[d]} ${DANGER_WORD[d]}` : '—'}</b>
-                  <p>{p.price === null ? 'No price' : `A ${dropToWipeout(p.price, p.wipeout_price!).toFixed(1)}% drop would hit the ${money(p.wipeout_price!)} wipeout price`}</p>
+                  <p>{p.price === null ? 'No price' : `A ${dropToWipeout(p.price, p.wipeout_price!).toFixed(1)}% drop would hit the ${p.wipeout_checked_on ? '' : 'estimated '}${money(p.wipeout_price!)} wipeout price`}</p>
                 </section>
               );
             })}
@@ -139,6 +153,7 @@ export default async function InvestmentsPage() {
           {risky.map((p) => {
             if (p.price === null) return null;
             const sym = p.asset.symbol;
+            const { name, value: equity } = accountOf(p);
             const d = danger(p.price, p.caution_below!, p.danger_below!);
             const q = prices.get(p.asset.id)!;
             const old = at - Date.parse(q.price_at) > STALE_MS;
@@ -148,24 +163,27 @@ export default async function InvestmentsPage() {
                 <p>
                   <strong>{MARK[d]} {DANGER_WORD[d]}.</strong>{' '}
                   {p.price <= p.wipeout_price!
-                    ? `${sym} is at ${money(p.price)}, at or below the ${money(p.wipeout_price!)} wipeout price. Bybit may already have closed your ${amount(p.quantity)} ${sym} long.`
-                    : `${sym} is at ${money(p.price)}; it would have to drop ${dropToWipeout(p.price, p.wipeout_price!).toFixed(1)}% to wipe out your ${amount(p.quantity)} ${sym} long (${money(p.price * p.quantity, 'USD', 2)} bet backed by ${t.bybit === null ? 'an unknown amount of' : money(t.bybit, 'USD', 2)} Bybit equity).`}{' '}
+                    ? `${sym} is at ${money(p.price)}, at or below the ${money(p.wipeout_price!)} wipeout price. ${name} may already have closed your ${amount(p.quantity)} ${sym} long.`
+                    : `${sym} is at ${money(p.price)}; it would have to drop ${dropToWipeout(p.price, p.wipeout_price!).toFixed(1)}% to wipe out your ${amount(p.quantity)} ${sym} long (${money(p.price * p.quantity, 'USD', 2)} bet backed by ${equity === null ? 'an unknown amount of' : money(equity, 'USD', 2)} ${name} equity).`}{' '}
                   Caution zone starts below {money(p.caution_below!, 'USD', 0)}; the red danger flag triggers below {money(p.danger_below!, 'USD', 0)}.
                 </p>
-                {old && <p><strong>This price is old: {localTime(q.price_at)}.</strong> Check Bybit.</p>}
+                {old && <p><strong>This price is old: {localTime(q.price_at)}.</strong> Check {name}.</p>}
                 <small>
-                  Wipeout price copied from Bybit{p.wipeout_checked_on && ` on ${formatDate(p.wipeout_checked_on, { month: 'short', day: 'numeric' })}`}. It moves with your collateral.{' '}
+                  {p.wipeout_checked_on ? `Wipeout price copied from ${name} on ${formatDate(p.wipeout_checked_on, { month: 'short', day: 'numeric' })}.` : <strong>The wipeout price is an estimate after your last trade. Check {name} for the real one.</strong>} It moves with your collateral.{' '}
                   {!phones ? 'iPhone alerts are off: open the My Life app and allow notifications.' : checked ? `iPhone alert last checked ${localTime(checked)}.` : 'iPhone alert has not run yet.'}
                 </small>
               </div>
             );
           })}
 
-          {safe.length > 0 && (
-            <p className="life-inv-note">
-              Bybit shows no wipeout price for your {namesOf(safe)} {safe.length > 1 ? 'longs' : 'long'}.{risky.length > 0 && ` ${safe.length > 1 ? 'They share' : 'It shares'} one balance with your ${namesOf(risky)} long, so a fall in ${namesOf(safe, 'or')} raises the ${namesOf(risky)} wipeout price.`}
-            </p>
-          )}
+          {accounts.map((a) => {
+            const [calm, near] = [safe, risky].map((ps) => ps.filter((p) => p.account === a.account));
+            return calm.length > 0 && (
+              <p key={a.account} className="life-inv-note">
+                {a.name} shows no wipeout price for your {namesOf(calm)} {calm.length > 1 ? 'longs' : 'long'}.{near.length > 0 && ` ${calm.length > 1 ? 'They share' : 'It shares'} one balance with your ${namesOf(near)} long, so a fall in ${namesOf(calm, 'or')} raises the ${namesOf(near)} wipeout price.`}
+              </p>
+            );
+          })}
 
           <div className="life-inv-two">
             <section className="life-card">
@@ -186,20 +204,18 @@ export default async function InvestmentsPage() {
             <div className="life-inv-scroll">
               <table>
                 <thead><tr><th>Position</th><th className="is-num">Entry</th><th className="is-num">Price</th><th className="is-num">Value</th><th className="is-num">P&amp;L</th></tr></thead>
-                {ACCOUNTS.map(([key, label]) => {
-                  const rows = positions.filter((p) => p.account === key);
-                  if (!rows.length) return null;
+                {accounts.map(({ account, name, positions: rows }) => {
                   return (
-                    <tbody key={key}>
-                      <tr className="life-inv-group"><th colSpan={5} scope="rowgroup">{label}</th></tr>
+                    <tbody key={account}>
+                      <tr className="life-inv-group"><th colSpan={5} scope="rowgroup">{name}</th></tr>
                       {rows.map((p) => (
                         <tr key={p.id}>
                           <td>
                             <b>{p.kind === 'cash' ? p.asset.symbol : <Link className="life-inv-open" href={chartHref(chartName(p))}>{p.kind === 'long' ? `${p.asset.symbol} long${p.leverage ? `, ${amount(p.leverage)}x` : ''}` : p.asset.symbol}</Link>}</b> <span className="life-inv-mut">{p.asset.name}</span>
                             <small>
                               {amount(p.quantity)} {p.kind === 'stock' ? (p.quantity === 1 ? 'share' : 'shares') : p.asset.symbol}
-                              {p.kind === 'long' && `, breaks even at ${p.breakeven_price ? money(p.breakeven_price) : '—'}, ${p.wipeout_price === null ? 'no wipeout price on Bybit' : `wiped out at ${money(p.wipeout_price)}`}`}
-                              {p.account === 'bybit' && p.kind !== 'long' && `, backs ${theLongs}`}
+                              {p.kind === 'long' && `, breaks even at ${p.breakeven_price ? money(p.breakeven_price) : '—'}, ${p.wipeout_price === null ? `no wipeout price on ${name}` : `wiped out at ${p.wipeout_checked_on ? '' : 'about '}${money(p.wipeout_price)}`}`}
+                              {backs(p) && `, backs ${theLongs(p)}`}
                             </small>
                           </td>
                           <td className="is-num">{p.kind === 'cash' ? '$1.00' : p.entry_price === null ? '—' : money(p.entry_price)}</td>
@@ -213,7 +229,7 @@ export default async function InvestmentsPage() {
                 })}
               </table>
             </div>
-            {longs.length > 0 && <p className="life-inv-note">P&amp;L on {theLongs} is price only. It leaves out the funding fees charged every 8 hours. Its % is of the full bet, not of the money set aside.</p>}
+            {longs.length > 0 && <p className="life-inv-note">P&amp;L on {longs.length > 1 ? 'the longs' : 'the long'} is price only. It leaves out the funding fees charged every 8 hours. Its % is of the full bet, not of the money set aside.</p>}
           </section>
           <p className="life-inv-fresh">{freshness(heldAssets, prices, at)}</p>
         </>

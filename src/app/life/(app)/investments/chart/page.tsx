@@ -10,7 +10,7 @@ import { amount, chartName } from '@/lib/life/shared/investments-math';
 
 export const metadata: Metadata = { title: 'Chart', robots: { index: false, follow: false } };
 
-// Plan: docs/plans/investment-charts.html. View only: trades happen on Bybit.
+// Plan: docs/plans/investment-charts.html. View only: trades happen on the exchange.
 export default async function ChartPage({ searchParams }: { searchParams: Promise<{ name?: string | string[] }> }) {
   const { supabase } = await requireOwner();
   const [{ assets, prices, positions, at }, drawings, { name }] = await Promise.all([getInvestments(supabase), getDrawings(supabase), searchParams]);
@@ -43,7 +43,7 @@ export default async function ChartPage({ searchParams }: { searchParams: Promis
       levels: [
         ...entry,
         ...(p.stop_price ? [{ label: 'Stop' as const, price: p.stop_price }] : []),
-        ...(p.wipeout_price ? [{ label: 'Liq.' as const, price: p.wipeout_price }] : []),
+        ...(p.wipeout_price ? [{ label: 'Liq.' as const, price: p.wipeout_price, estimate: !p.wipeout_checked_on }] : []),
       ],
     });
   }
@@ -61,7 +61,7 @@ export default async function ChartPage({ searchParams }: { searchParams: Promis
 
   return (
     <div className="life-inv">
-      <PageHeader title="Chart" subtitle="View only. Trade on Bybit, then tell Claude what changed." actions={<InvestmentsNav current="chart" />} />
+      <PageHeader title="Chart" subtitle="View only. After a trade, tell Claude what changed." actions={<InvestmentsNav current="chart" />} />
       {names.length ? (
         <>
           <ChartLoader names={names} start={(wanted ?? names[0]).key} positions={positions} drawings={drawings} at={at} />

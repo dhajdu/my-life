@@ -8,7 +8,7 @@ import {
 import { average, decimals, intraday, plain, type Candle, type Drawing, type Timeframe } from '@/lib/life/shared/candles';
 import { DrawnLines, type Point } from './drawnLines';
 
-export type Level = { label: 'Entry' | 'Stop' | 'Liq.'; price: number };
+export type Level = { label: 'Entry' | 'Stop' | 'Liq.'; price: number; /** Worked out here, not copied from Bybit. */ estimate?: boolean };
 export type Tool = 'trend' | 'level' | null;
 export const LEVEL_COLOR: Record<Level['label'], string> = { Entry: '#1757B8', Stop: '#8A5A00', 'Liq.': '#B3261E' };
 
@@ -211,7 +211,7 @@ export function CandleChart(props: Props) {
     const p = parts.current;
     if (!p) return;
     p.prices.forEach((l) => p.candles.removePriceLine(l));
-    p.prices = levels.map((l) => p.candles.createPriceLine({ price: l.price, title: l.label, color: LEVEL_COLOR[l.label], lineStyle: LineStyle.Dashed, lineWidth: 1, axisLabelVisible: true }));
+    p.prices = levels.map((l) => p.candles.createPriceLine({ price: l.price, title: l.estimate ? `${l.label} est.` : l.label, color: LEVEL_COLOR[l.label], lineStyle: LineStyle.Dashed, lineWidth: 1, axisLabelVisible: true }));
     checkFar.current();
   }, [levels]);
 

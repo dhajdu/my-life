@@ -2,19 +2,36 @@
 
 The Investments page (`/life/investments`) shows what you own, what you watch, and what it is worth now. The Chart page beside it has live candles from 15 minutes to a month. Both are for looking: they never connect to a broker or an exchange account, and nothing here can place a trade.
 
-There is no form for adding a position. You tell your AI coding agent (Claude Code, Codex, Cursor or similar), opened in your copy of the code, and it writes the change to your database.
+It does not matter where you invest. Any broker, exchange, wallet or pension works, and you can have as many accounts as you like: an account is only a name you choose.
 
-> I bought 10 shares of Example Corp (EXMP) on Robinhood at $25 each, on March 3. Add it to My Life, following docs/investments.md.
+## Bring in what you own
+
+Most brokers and exchanges can export your positions or show them on one screen. Give that to your AI coding agent (Claude Code, Codex, Cursor or similar), opened in your copy of the code:
+
+- **An export:** the positions or holdings file your broker lets you download, usually a CSV.
+- **A statement:** a PDF with your holdings on it.
+- **A screenshot:** of the screen that lists your positions.
+- **Your own words:** for one purchase or sale.
+
+> Import the positions in this file into My Life, following docs/investments.md. Call the account "My broker". Show me the list before you save it.
+
+> I bought 10 shares of Example Corp (EXMP) in My broker at $25 each, on March 3. Add it to My Life, following docs/investments.md.
+
+Keep these files outside the repository, or delete them afterwards, so they are never committed.
+
+The app does not log in to your accounts. There is no import button and no automatic sync yet: when something changes, send the agent a new export or tell it what you did.
 
 ## What it covers
 
-- Three accounts: Robinhood (stocks), Coinbase and Bybit (crypto). Another broker needs a code change: the `account` check on `public.holdings`, and `ACCOUNTS` and `totals()` in the Investments code.
-- Stocks, coins, cash balances, and long futures positions on Bybit.
+- Stocks and funds with a ticker on Yahoo Finance, coins, cash balances, and long futures positions.
+- Totals add up in US dollars, so hold only names priced in USD for now. A watch list can hold any currency.
 - Prices from Yahoo Finance, with CoinGecko for crypto highs. Free, no key, and unofficial: a price can be late or missing, and the page says how old it is.
 
 ## For the agent
 
 Run SQL with `psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1`. Read the row first, make the change, read it back, and show the owner the before and after. Ask if a price, amount or account is unclear. Never write real holdings into a file in the repository.
+
+For an import, read the whole file first and show the owner a table: name, ticker, account, quantity, average price, cost. Say which rows you could not match to a ticker instead of guessing. After their yes, add each name (step 1), then open each position (step 2). For an account that is already there, compare it with what is saved and propose only the differences: `buy`, `sell`, `close` or `update`.
 
 **The owner's id**, needed below:
 
@@ -40,7 +57,7 @@ values ('<owner id>', 'EXMP', 'Example Corp', 'stock', 'EXMP', null, 'watch', 10
 ```sql
 -- open a position
 select * from public.holding_change('<owner id>', 'exmp', 'open',
-  '{"symbol":"EXMP","account":"robinhood","kind":"stock","quantity":10,"entry_price":25,"cost":250}', p_on => '2026-03-03');
+  '{"symbol":"EXMP","account":"My broker","kind":"stock","quantity":10,"entry_price":25,"cost":250}', p_on => '2026-03-03');
 -- buy more, or sell some (price is per share)
 select * from public.holding_change('<owner id>', 'exmp', 'buy', p_quantity => 5, p_price => 30, p_on => '2026-04-01');
 select * from public.holding_change('<owner id>', 'exmp', 'sell', p_quantity => 3, p_price => 32, p_on => '2026-04-20');
@@ -51,15 +68,16 @@ select * from public.holding_change('<owner id>', 'exmp', 'update', '{"cost":251
 ```
 
 - The second value is a short name you choose for the position: lowercase letters, digits and hyphens.
-- `kind` is `stock`, `coin`, `cash` or `long`.
+- `account` is the owner's own name for it, up to 60 characters. Spell it the same way every time: a different spelling is a different account.
+- `kind` is `stock` (funds too), `coin`, `cash` or `long`.
 - Pass `p_on`. Without it the date is today in UTC.
 - A trade does not move cash by itself. If the owner tracks a cash balance, change that too.
 
-**3. A long on Bybit** (`kind` `long`, account `bybit`) also needs `margin`, and can carry `leverage`, `breakeven_price`, `maintenance_margin` and `stop_price`. Its candles come from the `<SYMBOL>USDT` contract. Copy the numbers from the owner's Positions tab.
+**3. A long** (`kind` `long`: a futures position that gains when the price rises) also needs `margin`, and can carry `leverage`, `breakeven_price`, `maintenance_margin` and `stop_price`. Its live candles and price come from Bybit's public `<SYMBOL>USDT` contract, whichever exchange it is held on, so they can differ a little from the owner's exchange. Copy the numbers from the exchange's positions screen.
 
-- `wipeout_price` is Bybit's liquidation price. With it, set `caution_below` and `danger_below`, where `caution_below` is above `danger_below` and `danger_below` is above `wipeout_price`. Propose the two warning lines and let the owner choose. Leave all three out if Bybit shows no liquidation price.
+- `wipeout_price` is the exchange's liquidation price. With it, set `caution_below` and `danger_below`, where `caution_below` is above `danger_below` and `danger_below` is above `wipeout_price`. Propose the two warning lines and let the owner choose. Leave all three out if the exchange shows no liquidation price.
 - On cross margin the liquidation price moves with every trade and deposit, so ask for the new one each time. Changing the size of a long needs its new `margin` and `wipeout_price` in the same call.
-- The margin is already part of the USDC or USDT balance. Add that balance as a `cash` holding, or the total is short.
+- The margin is already part of the account's cash or stablecoin balance. Add that balance as a `cash` holding in the same account, or the total is short.
 
 ## Phone alerts for a long
 

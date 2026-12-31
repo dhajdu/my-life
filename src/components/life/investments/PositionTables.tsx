@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { formatDate } from '@/lib/life/format';
 import { plain } from '@/lib/life/shared/candles';
-import { amount, chartName, signedPct, type Position } from '@/lib/life/shared/investments-math';
+import { accountName, amount, chartName, signedPct, type Position } from '@/lib/life/shared/investments-math';
 import type { Tick } from './useMarket';
 
 const DASH = '––';
@@ -15,10 +15,10 @@ function Gain({ gain, pct }: { gain: number | null; pct: number | null }) {
   return <span className={gain >= 0 ? 'is-up' : 'is-down'}>{gain >= 0 ? '+' : ''}{plain(gain, 2)}{pct !== null && ` (${signedPct(pct)})`}</span>;
 }
 
-/** When a number was copied from Bybit. */
-const Copied = ({ on, value }: { on: string | null; value: number | null }) => (value !== null && on ? <small>{formatDate(on, { month: 'short', day: 'numeric' })}</small> : null);
+/** When a number was copied from the exchange. One with no date is worked out here, until the next copy. */
+const Copied = ({ on, value }: { on: string | null; value: number | null }) => (value === null ? null : <small>{on ? formatDate(on, { month: 'short', day: 'numeric' }) : 'estimate'}</small>);
 
-// Longs the way Bybit's Positions tab lists them, and everything else beside
+// Longs the way an exchange's positions tab lists them, and everything else beside
 // it. View only. On a phone each row becomes a card (life.css).
 export function PositionTables({ positions, ticks, current, onOpen }: { positions: Position[]; ticks: Record<string, Tick>; current: string; onOpen: (key: string) => void }) {
   const longs = positions.filter((p) => p.kind === 'long');
@@ -50,7 +50,7 @@ export function PositionTables({ positions, ticks, current, onOpen }: { position
                         <td className="is-num" data-label="Entry price">{money(p.entry_price)}</td>
                         <td className="is-num" data-label="Mark price">{money(mark)}</td>
                         <td className="is-num" data-label="Liq. price">{money(p.wipeout_price)}<Copied on={p.wipeout_checked_on} value={p.wipeout_price} /></td>
-                        <td className="is-num" data-label="Breakeven">{money(p.breakeven_price)}</td>
+                        <td className="is-num" data-label="Breakeven">{money(p.breakeven_price)}{!p.margin_checked_on && <Copied on={null} value={p.breakeven_price} />}</td>
                         <td className="is-num" data-label="IM">{two(p.margin)}<Copied on={p.margin_checked_on} value={p.margin} /></td>
                         <td className="is-num" data-label="MM">{two(p.maintenance_margin)}<Copied on={p.margin_checked_on} value={p.maintenance_margin} /></td>
                         <td className="is-num" data-label="Stop">{money(p.stop_price)}<Copied on={p.stop_checked_on} value={p.stop_price} /></td>
@@ -61,7 +61,7 @@ export function PositionTables({ positions, ticks, current, onOpen }: { position
                 </tbody>
               </table>
             </div>
-            <p className="life-inv-note">In USDT. P&amp;L % is of the margin (IM), as on Bybit. Mark price, value and P&amp;L are live. The rest are copies from Bybit, with the date where one is known: tell Claude when they change.</p>
+            <p className="life-inv-note">In USDT. P&amp;L % is of the margin (IM), as exchanges show it. Mark price, value and P&amp;L are live. The rest are copies from your exchange, with their date, or estimates after a trade: send Claude a new screenshot when they change.</p>
           </>
         )
       ) : (
@@ -71,7 +71,7 @@ export function PositionTables({ positions, ticks, current, onOpen }: { position
             <tbody>
               {rest.map((p) => (
                 <tr key={p.id} className={chartName(p) === current ? 'is-current' : undefined}>
-                  <td>{p.kind === 'cash' ? <b>{p.asset.symbol}</b> : <button type="button" onClick={() => onOpen(chartName(p))}><b>{p.asset.symbol}</b></button>}<small>{p.account[0].toUpperCase() + p.account.slice(1)}</small></td>
+                  <td>{p.kind === 'cash' ? <b>{p.asset.symbol}</b> : <button type="button" onClick={() => onOpen(chartName(p))}><b>{p.asset.symbol}</b></button>}<small>{accountName(p.account)}</small></td>
                   <td className="is-num" data-label="Qty">{amount(p.quantity)}</td>
                   <td className="is-num" data-label="Value">{two(p.value)}</td>
                   <td className="is-num" data-label="Entry price">{money(p.entry_price)}</td>

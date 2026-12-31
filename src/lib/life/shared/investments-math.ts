@@ -3,7 +3,8 @@
 
 export type AssetKind = 'stock' | 'crypto' | 'cash';
 export type HoldingKind = 'stock' | 'coin' | 'cash' | 'long';
-export type Account = 'robinhood' | 'coinbase' | 'bybit';
+/** Where something is held: any broker, exchange or wallet, in the owner's own words. */
+export type Account = string;
 
 export type Asset = {
   id: string;
@@ -73,25 +74,55 @@ export function position(h: Holding, price: number | null): Position {
 
 const add = (xs: (number | null)[]) => xs.reduce<number | null>((a, x) => (a === null || x === null ? null : a + x), 0);
 
+/** An account's name for the page: one saved in lower case gets its capital. */
+export const accountName = (a: Account) => (a === a.toLowerCase() ? a.charAt(0).toUpperCase() + a.slice(1) : a);
+
+export type AccountTotal = { account: Account; name: string; positions: Position[]; hasLong: boolean; hasCrypto: boolean; value: number | null };
+
+// What a position adds to a total. A long's margin is already inside its
+// account's cash balance, so a long adds only its gain or loss.
+const adds = (p: Position) => (p.kind === 'long' ? p.gain : p.value);
+
+/** The accounts in the order the page lists them: stocks only, then crypto, then those with a long, each by name. */
+export function byAccount(ps: Position[]): AccountTotal[] {
+  return [...new Set(ps.map((p) => p.account))]
+    .map((account) => {
+      const positions = ps.filter((p) => p.account === account);
+      const hasLong = positions.some((p) => p.kind === 'long');
+      return { account, name: accountName(account), positions, hasLong, hasCrypto: hasLong || positions.some((p) => p.kind === 'coin'), value: add(positions.map(adds)) };
+    })
+    .sort((a, b) => Number(a.hasLong) - Number(b.hasLong) || Number(a.hasCrypto) - Number(b.hasCrypto) || a.name.localeCompare(b.name));
+}
+
 export type Totals = {
+  /** Null when a price is missing, or when nothing of the kind is held (see `has`). */
   stocks: number | null;
   stocksCost: number | null;
-  bybit: number | null;
-  coinbase: number | null;
+  /** Coins, longs, and the cash that sits beside them. */
   crypto: number | null;
+  cryptoBy: { name: string; value: number | null }[];
+  /** Cash in accounts with no crypto. */
+  cash: number | null;
   total: number | null;
+  has: { stocks: boolean; crypto: boolean; cash: boolean };
 };
 
 // A missing price makes every total that needs it null: a total that quietly
 // leaves something out is worse than none.
 export function totals(ps: Position[]): Totals {
-  const stocks = add(ps.filter((p) => p.account === 'robinhood').map((p) => p.value));
-  const stocksCost = add(ps.filter((p) => p.account === 'robinhood').map((p) => p.cost));
-  // The margin is already inside the USDC balance, so a long adds only its gain or loss.
-  const bybit = add(ps.filter((p) => p.account === 'bybit').map((p) => (p.kind === 'long' ? p.gain : p.value)));
-  const coinbase = add(ps.filter((p) => p.account === 'coinbase').map((p) => p.value));
-  const crypto = add([bybit, coinbase]);
-  return { stocks, stocksCost, bybit, coinbase, crypto, total: add([stocks, crypto]) };
+  const stock = ps.filter((p) => p.kind === 'stock');
+  const accounts = byAccount(ps);
+  const cryptoBy = accounts.filter((a) => a.hasCrypto).map((a) => ({ name: a.name, value: add(a.positions.filter((p) => p.kind !== 'stock').map(adds)) }));
+  const idle = accounts.filter((a) => !a.hasCrypto).flatMap((a) => a.positions.filter((p) => p.kind === 'cash'));
+  return {
+    stocks: add(stock.map(adds)),
+    stocksCost: add(stock.map((p) => p.cost)),
+    crypto: add(cryptoBy.map((c) => c.value)),
+    cryptoBy,
+    cash: add(idle.map(adds)),
+    total: add(ps.map(adds)),
+    has: { stocks: stock.length > 0, crypto: cryptoBy.length > 0, cash: idle.length > 0 },
+  };
 }
 
 export type Danger = 'clear' | 'caution' | 'danger';
