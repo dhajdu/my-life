@@ -80,13 +80,39 @@ export default async function TripPage({ params }: { params: Promise<{ id: strin
           {trip.end_on && ` · ${nightsLabel(nightsOf(trip))}`}
         </p>
         <div className="flex flex-wrap items-center gap-2">
-          <Chip tone={purposeTone[trip.purpose]}>{purposeLabel[trip.purpose]}</Chip>
+          {/* Keyed on the purpose so the picker closes once a new one is saved. */}
+          <details key={trip.purpose} className="relative">
+            <summary
+              aria-label={`Trip type: ${purposeLabel[trip.purpose]}. Change`}
+              className="cursor-pointer list-none py-1 [&::-webkit-details-marker]:hidden"
+            >
+              <Chip tone={purposeTone[trip.purpose]}>{purposeLabel[trip.purpose]} ▾</Chip>
+            </summary>
+            <form
+              action={updateTripPurpose}
+              className="absolute left-0 top-full z-10 mt-1 flex gap-2 rounded-xl border border-border bg-[var(--life-surface)] p-2 shadow-lg"
+            >
+              <input type="hidden" name="id" value={trip.id} />
+              {(['business', 'eo', 'personal'] as Purpose[]).map((p) => (
+                <button
+                  key={p}
+                  type="submit"
+                  name="purpose"
+                  value={p}
+                  aria-pressed={trip.purpose === p}
+                  className={trip.purpose === p ? primaryButtonClass : buttonClass}
+                >
+                  {purposeLabel[p]}
+                </button>
+              ))}
+            </form>
+          </details>
           {status && <Chip tone={status === 'Now' ? 'magenta' : 'mint'}>{status}</Chip>}
           {trip.title_locked && <span className="text-xs text-muted">Title set by you</span>}
         </div>
 
         <details className="text-sm">
-          <summary className="cursor-pointer text-muted py-1">Edit title and purpose</summary>
+          <summary className="cursor-pointer text-muted py-1">Edit title</summary>
           <div className="mt-2 space-y-3 border border-border rounded-xl p-3">
             <form action={updateTripTitle} className="flex gap-2">
               <input type="hidden" name="id" value={trip.id} />
@@ -102,21 +128,6 @@ export default async function TripPage({ params }: { params: Promise<{ id: strin
               <button type="submit" className={primaryButtonClass}>Save</button>
             </form>
             <p className="text-xs text-muted">Saving a title locks it, so the trip builder will not rename it.</p>
-            <form action={updateTripPurpose} className="flex flex-wrap gap-2">
-              <input type="hidden" name="id" value={trip.id} />
-              {(['business', 'eo', 'personal'] as Purpose[]).map((p) => (
-                <button
-                  key={p}
-                  type="submit"
-                  name="purpose"
-                  value={p}
-                  aria-pressed={trip.purpose === p}
-                  className={trip.purpose === p ? primaryButtonClass : buttonClass}
-                >
-                  {purposeLabel[p]}
-                </button>
-              ))}
-            </form>
           </div>
         </details>
       </header>

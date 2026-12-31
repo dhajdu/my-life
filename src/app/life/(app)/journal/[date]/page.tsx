@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireOwner } from '@/lib/life/auth';
@@ -6,6 +7,9 @@ import { Card, PageHeader, buttonClass } from '@/components/life/ui';
 import { Markdown } from '@/components/life/Markdown';
 import { AutoSaveForm } from '@/components/life/journal/AutoSaveForm';
 import { DoneList, TodoList } from '@/components/life/journal/TodoList';
+import { WeekThing } from '@/components/life/journal/WeekThing';
+import { TickerFallback, TickerStrip } from '@/components/life/investments/TickerStrip';
+import { DailyReading } from '@/components/life/journal/DailyReading';
 import { Foundation } from '@/components/life/health/Foundation';
 import { TRACKS, getLongGoals } from '@/lib/life/focus';
 import { EMPTY_FIELDS, dayFields, doneCount, getDay, getDayNumber, getPinnedReferences, getTodos, isDateKey, nextDay, parseRoutine, prevDay } from '@/lib/life/journal';
@@ -16,8 +20,8 @@ import { saveDay } from './actions';
 
 export const metadata: Metadata = { title: 'Journal', robots: { index: false, follow: false } };
 
-// Today is about today, in four rows: the foundation card; the one thing beside
-// this week's commitments; gratitude beside no holds barred; then the little
+// Today is about today, in five rows: the foundation card; the one thing beside
+// this week's commitments; the day's two short readings; gratitude beside no holds barred; then the little
 // things, to do beside done. The longer horizons live on The One Thing.
 export default async function JournalDayPage({ params }: { params: Promise<{ date: string }> }) {
   const { date } = await params;
@@ -59,6 +63,12 @@ export default async function JournalDayPage({ params }: { params: Promise<{ dat
 
   return (
     <div className="max-w-5xl">
+      {/* Streams in, so a slow price source never holds the journal up. */}
+      {date === today && (
+        <Suspense fallback={<TickerFallback />}>
+          <TickerStrip supabase={supabase} />
+        </Suspense>
+      )}
       <PageHeader
         eyebrow={date === today ? 'Today' : formatDate(date, { weekday: 'short' })}
         title={long}
@@ -114,16 +124,17 @@ export default async function JournalDayPage({ params }: { params: Promise<{ dat
             </h2>
             {TRACKS.map((t) => {
               const rows = weekGoals.filter((x) => x.track === t.key);
-              return (
-                <div key={t.key} className="life-today-commit">
-                  <span>{t.label}</span>
-                  {rows.length ? rows.map((x) => <p key={x.id} className={`is-${x.status}`}>{x.title}</p>) : <p className="is-empty">Not set yet</p>}
-                </div>
-              );
+              const placeholder = `The one thing ${t.key === 'health' ? 'for my health' : 'for the business'} ${week === weekStart(today) ? 'this week' : 'that week'}`;
+              // A lone goal keeps its field when it is set or cleared; several are told apart by id.
+              return (rows.length ? rows : [undefined]).map((x, i) => (
+                <WeekThing key={x && rows.length > 1 ? x.id : t.key} week={week} track={t.key} label={i ? `${t.label} ${i + 1}` : t.label} placeholder={placeholder} goal={x} />
+              ));
             })}
-            <Link href="/life/one-thing" className="text-xs font-semibold text-blue mt-auto">Set or adjust on The One Thing</Link>
+            <Link href="/life/one-thing" className="text-xs font-semibold text-blue mt-auto">Mark progress on The One Thing</Link>
           </section>
         </div>
+
+        <DailyReading date={date} />
 
         <div className="life-today-two">
           <section className="life-card">

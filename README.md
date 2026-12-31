@@ -1,6 +1,6 @@
 # My Life
 
-A private database for one person's life: a daily journal and to-do list with gratitude, the One Thing ladder (vision, year, month, week and today), goals and a track record, health (Whoop, blood tests, a food and calorie tracker, training), travel built from your booking emails, photo memories, a timeline, an EO forum workspace, a marketing calendar, and Ask, an assistant that answers questions from your own data. It comes with an iPhone app (`mobile/`) where every section is a native screen.
+A private database for one person's life: a daily journal and to-do list with gratitude, the One Thing ladder (vision, year, month, week and today), goals and a track record, health (Whoop, blood tests, a food and calorie tracker, training), travel built from your booking emails, investments with live prices and charts, photo memories, a timeline, an EO forum workspace, a marketing calendar, and Ask, an assistant that answers questions from your own data. It comes with an iPhone app (`mobile/`) where every section is a native screen.
 
 Next.js 16 · Supabase · Vercel · Claude. You run your own copy on your own accounts; nobody else, including the people who made it, can see your data.
 
@@ -113,7 +113,7 @@ psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -v owner_email="$LIFE_OWNER_EMAIL" -f
 psql "$SUPABASE_DB_URL" -tAc "select count(*) from pg_tables where schemaname='public'; select count(*) from pg_tables where schemaname='public' and not rowsecurity; select owner_email from public.life_settings"
 ```
 
-It prints 51 tables, 0 without row security, and the owner's email.
+It prints 57 tables, 0 without row security, and the owner's email.
 
 ### Step 4: run it locally
 
@@ -190,10 +190,11 @@ Add each one's settings to `.env.local` and to Vercel (production and preview), 
 | Feature | What to add |
 |---|---|
 | Claude: Ask, the monthly review draft, food by photo or description, travel from email | No key. Add credit under AI Gateway in the Vercel dashboard. The deployment signs in with its own Vercel token (Project > Settings > Security, OIDC, on by default). To try it locally: `vercel env pull .env.development.local`, which lasts about 12 hours |
-| Whoop (recovery, strain, sleep) | A Whoop developer app with redirect URL `<site url>/life/auth/whoop/callback`; `WHOOP_CLIENT_ID`, `WHOOP_CLIENT_SECRET`. Then **Connect Whoop** on the Sources page |
+| Whoop (recovery, strain, sleep) | A Whoop developer app with redirect URL `<site url>/life/auth/whoop/callback`; `WHOOP_CLIENT_ID`, `WHOOP_CLIENT_SECRET`. Then **Connect Whoop** on the Fitness page |
 | Apple Health | The Health Auto Export iPhone app: a REST API automation to `<site url>/api/life/ingest/health`, JSON, aggregated by day, header `Authorization: Bearer <LIFE_INGEST_SECRET>` |
 | Gmail (travel bookings) | The Apps Script in `apps-script/`; its README has the steps. Needs Claude (above). It also picks up visas and arrival cards. Optionally its own secret, `LIFE_GMAIL_INGEST_SECRET` |
 | Google Photos (Memories) | A Google Cloud OAuth client (web) with the Photos Picker API on and redirect URL `<site url>/life/auth/google/callback`; `GOOGLE_PHOTOS_CLIENT_ID`, `GOOGLE_PHOTOS_CLIENT_SECRET`. Then import from the Memories page |
+| Investments | Nothing to set up for prices. Add what you own and watch by asking your agent: [Investments guide](docs/investments.md). Phone alerts need a paid Vercel plan and your own build of the iPhone app. `COINGECKO_API_KEY` is optional |
 | An MCP assistant | `LIFE_ASSISTANT_TOKEN` (32 characters or more); point the assistant at `<site url>/api/life/mcp` with that bearer token. It can read the journal, trips and goals and add to-dos and weight, nothing else |
 
 Blood tests come in by script: `node --experimental-strip-types scripts/life/import-lab.ts <panel.json>` (the file's header shows the format). Check the units of the nine tracked markers in `supabase/02-starter.sql` match your lab first.
@@ -224,6 +225,7 @@ The steps:
 ## Guides
 
 - [Installation guide](docs/installation.md): the long version of the steps above, for people: accounts and costs, where the data lives, each integration, and troubleshooting.
+- [Investments guide](docs/investments.md): adding what you own and watch, charts, and phone alerts.
 - [Maintenance guide](docs/maintenance.md): keeping it running: backups, updates, keys, costs and security.
 
 ## For developers
@@ -234,4 +236,4 @@ The steps:
 
 PolyForm Internal Use 1.0.0 (see `LICENSE`). You may run and change My Life for your own life. You may not sell it, host it for other people, or redistribute it. This is not open source.
 
-My Life is made by Dave Hajdu. For any other use, ask for a commercial licence.
+My Life is made by Dave Hajdu. Questions, or a commercial licence for any other use: [dave@edge8.co](mailto:dave@edge8.co).

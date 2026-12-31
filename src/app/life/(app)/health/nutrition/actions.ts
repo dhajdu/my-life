@@ -4,10 +4,10 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { requireOwner } from '@/lib/life/auth';
 import { isDateKey } from '@/lib/life/journal';
-import { localToday } from '@/lib/life/metrics';
+import { localToday, type Db } from '@/lib/life/metrics';
 import { randomUUID } from 'node:crypto';
-import { getAllFoods, getFood, getLog, getSavedMeals, isMeal, scale, type Meal } from '@/lib/life/nutrition';
-import { guessFoods, type FoodImage, type FoodInput, type PhotoGuess } from '@/lib/life/food-photo';
+import { getAllFoods, getDay, getFood, getLog, getSavedMeals, adjustRow, applyDelta, habitFrom, isMeal, logValues, reserveRow, scale, toHabit, type FoodChange, type Habit, type Macros, type Meal } from '@/lib/life/nutrition';
+import { guessFoods, type FoodImage, type FoodInput, type LoggedFood, type PhotoGuess } from '@/lib/life/food-photo';
 import { getOpenFoodFactsProduct, getUsdaFood } from '@/lib/life/food-search';
 
 const BASE = '/life/health/nutrition';
@@ -43,6 +43,10 @@ function mealOf(fd: FormData): Meal {
   return m;
 }
 
+// A food's numbers for the log: the servings, less what I always change about
+// it (or what I changed this time).
+const logged = (food: Macros & { fiber_g?: number | null }, servings: number, habit: Habit | null) => ({ ...scale(food, servings), ...logValues(food, servings, habit) });
+
 const todayHref = (date: string) => (date === localToday() ? BASE : `${BASE}?date=${date}`);
 
 export async function logFood(fd: FormData) {
@@ -58,8 +62,7 @@ export async function logFood(fd: FormData) {
     meal: mealOf(fd),
     food_id: food.id,
     name: food.name,
-    servings,
-    ...scale(food, servings),
+    ...logged(food, servings, fd.get('habit') === 'off' ? null : food.habit),
     created_via: 'web',
   });
   if (error) throw new Error(error.message);
@@ -154,7 +157,8 @@ export async function createFood(fd: FormData) {
 }
 
 // Change servings or meal on a logged item. Nutrients follow the servings:
-// from the food when it still exists, otherwise in proportion to the row.
+// from the food when it still exists, otherwise in proportion to the row. An
+// adjusted row keeps its adjustment.
 export async function updateLog(fd: FormData) {
   const { supabase } = await requireOwner();
   const id = str(fd, 'id', 40);
@@ -162,11 +166,8 @@ export async function updateLog(fd: FormData) {
   if (!row) throw new Error('Log item not found');
   const servings = servingsOf(fd);
   const food = row.food_id ? await getFood(supabase, row.food_id) : null;
-  const ratio = servings / row.servings;
-  const nutrients = food
-    ? scale(food, servings)
-    : { kcal: row.kcal * ratio, protein_g: row.protein_g * ratio, carbs_g: row.carbs_g * ratio, fat_g: row.fat_g * ratio };
-  const { error } = await supabase.from('food_log').update({ servings, meal: mealOf(fd), ...nutrients }).eq('id', row.id);
+  const nutrients = { ...(food ? { fiber_g: scale(food, servings).fiber_g } : {}), ...reserveRow(row, servings, food) };
+  const { error } = await supabase.from('food_log').update({ meal: mealOf(fd), ...nutrients }).eq('id', row.id);
   if (error) throw new Error(error.message);
   revalidatePath(BASE);
 }
@@ -239,7 +240,7 @@ export async function logSavedMeal(fd: FormData) {
   const saved = id ? (await getSavedMeals(supabase)).find((m) => m.id === id) : null;
   if (!saved || !saved.items.length) throw new Error('Saved meal not found');
   const { error } = await supabase.from('food_log').insert(
-    saved.items.map((i) => ({ eaten_on: date, meal, food_id: i.food.id, name: i.food.name, servings: i.servings, ...scale(i.food, i.servings), created_via: 'web' }))
+    saved.items.map((i) => ({ eaten_on: date, meal, food_id: i.food.id, name: i.food.name, ...logged(i.food, i.servings, i.food.habit), created_via: 'web' }))
   );
   if (error) throw new Error(error.message);
   const { data: m } = await supabase.from('meals_saved').select('use_count').eq('id', saved.id).single();
@@ -264,13 +265,18 @@ const MEDIA = ['image/jpeg', 'image/png', 'image/webp'] as const;
 
 // readId changes on every read, so the review list starts fresh each time.
 // Each item carries the path of the photo that shows it (null when described).
-export type PhotoState = { items: (PhotoGuess & { photo_path: string | null })[]; note: string | null; error: string | null; readId: string | null };
+// changes are edits to foods already logged for the meal (from a description
+// sent with its meal and date), or to the guesses under review (sent as
+// `guesses`), each with its numbers before and after.
+export type PhotoState = { items: (PhotoGuess & { photo_path: string | null })[]; changes: FoodChange[]; note: string | null; error: string | null; readId: string | null };
 
-const none = (error: string | null): PhotoState => ({ items: [], note: null, error, readId: null });
+const none = (error: string | null): PhotoState => ({ items: [], changes: [], note: null, error, readId: null });
 
 // Reads what I ate from a description I typed, or else from up to
 // 10 photos of one meal. Each food keeps the photo that shows it best; a photo
-// that is only another view of the same food is not saved.
+// that is only another view of the same food is not saved. With `adjust` on, the
+// description is about food that's already there: the meal's, one entry's
+// (`only`), or the guesses I'm still reviewing (`guesses`).
 export async function readFood(_prev: PhotoState, fd: FormData): Promise<PhotoState> {
   const { supabase, user } = await requireOwner();
   const text = str(fd, 'description', 2000);
@@ -292,7 +298,32 @@ export async function readFood(_prev: PhotoState, fd: FormData): Promise<PhotoSt
   }
   try {
     const library = await getAllFoods(supabase);
-    const { items, note } = await guessFoods(input, library);
+    // A description sent with its meal can change what's already logged there.
+    const meal = str(fd, 'meal', 20);
+    const date = str(fd, 'date', 10);
+    const adjusting = fd.get('adjust') === 'on';
+    const only = str(fd, 'only', 40);
+    const guesses = text ? readGuesses(fd) : null;
+    let there: (LoggedFood & { can_repeat: boolean })[] = guesses ?? [];
+    if (text && !guesses && isMeal(meal) && date && isDateKey(date)) {
+      const rows = (await getDay(supabase, date)).byMeal[meal].filter((r) => !only || r.id === only);
+      there = rows.map((r) => ({ id: r.id, name: r.name, servings: r.servings, kcal: r.kcal, protein_g: r.protein_g, carbs_g: r.carbs_g, fat_g: r.fat_g, already: r.adjustment?.note ?? null, can_repeat: !!r.food_id }));
+    }
+    if (adjusting && !there.length) return none('There is no food here to adjust');
+    const { items, changes: raw, note } = await guessFoods(input, library, there, adjusting);
+    const byLog = new Map(there.map((l) => [l.id, l]));
+    const changes: FoodChange[] = raw.flatMap((c) => {
+      const l = byLog.get(c.log_id);
+      if (!l || l.servings <= 0) return [];
+      const from = { servings: l.servings, kcal: l.kcal, protein_g: l.protein_g, carbs_g: l.carbs_g, fat_g: l.fat_g };
+      const servings = c.kind === 'whole' ? Math.round(l.servings * c.fraction * 100) / 100 : l.servings;
+      const k = servings / l.servings;
+      const to = c.kind === 'part' ? applyDelta(from, c.delta) : { kcal: l.kcal * k, protein_g: l.protein_g * k, carbs_g: l.carbs_g * k, fat_g: l.fat_g * k };
+      const r1 = (v: number) => Math.round(v * 10) / 10;
+      const now = { kcal: r1(to.kcal), protein_g: r1(to.protein_g), carbs_g: r1(to.carbs_g), fat_g: r1(to.fat_g) };
+      if (servings === l.servings && now.kcal === l.kcal && now.protein_g === l.protein_g && now.carbs_g === l.carbs_g && now.fat_g === l.fat_g) return [];
+      return [{ log_id: l.id, name: l.name, note: c.note, from, servings, ...now, can_repeat: l.can_repeat }];
+    });
     // Matched items use my library's numbers, not Claude's estimate.
     const byId = new Map(library.map((x) => [x.id, x]));
     const paths = new Map<number, string>();
@@ -309,7 +340,7 @@ export async function readFood(_prev: PhotoState, fd: FormData): Promise<PhotoSt
       const food = i.match_food_id ? byId.get(i.match_food_id) : undefined;
       return { ...i, ...(food ? scale(food, i.servings) : {}), photo_path: paths.get(i.photo) ?? null };
     });
-    return { items: fixed, note, error: null, readId: randomUUID() };
+    return { items: fixed, changes, note, error: null, readId: randomUUID() };
   } catch (e) {
     console.error('readFood', e);
     const status = (e as { status?: number })?.status;
@@ -317,7 +348,81 @@ export async function readFood(_prev: PhotoState, fd: FormData): Promise<PhotoSt
   }
 }
 
-type PhotoPick = { name: string; portion: string; match_food_id: string | null; servings: number; kcal: number; protein_g: number; carbs_g: number; fat_g: number; photo_path?: string | null };
+// The guesses I'm reviewing, with their numbers as they stand, so a
+// description can change them before anything is logged. Null when none came.
+function readGuesses(fd: FormData): (LoggedFood & { can_repeat: boolean })[] | null {
+  const s = fd.get('guesses');
+  if (typeof s !== 'string' || !s) return null;
+  const list = JSON.parse(s.slice(0, 20000)) as Record<string, unknown>[];
+  const v = (x: unknown) => (Number.isFinite(Number(x)) ? Math.max(0, Number(x)) : 0);
+  return (Array.isArray(list) ? list : []).slice(0, 30).map((g) => ({
+    id: String(g.id ?? '').slice(0, 40), name: String(g.name ?? '').slice(0, 200), servings: v(g.servings) || 1,
+    kcal: v(g.kcal), protein_g: v(g.protein_g), carbs_g: v(g.carbs_g), fat_g: v(g.fat_g),
+    already: typeof g.already === 'string' ? g.already.slice(0, 80) : null, can_repeat: false,
+  }));
+}
+
+// ===== Adjusting logged food in plain words =====
+
+// Saves the changes I kept: each row takes its new numbers and remembers what
+// it was, a removed one goes, and "every time" is kept on the food itself.
+// `add` logs what else I had, in the same Save.
+export async function saveChanges(changes: { log_id: string; note: string; servings: number; kcal: number; protein_g: number; carbs_g: number; fat_g: number; repeat: boolean }[], add?: { date: string; meal: string; items: PhotoPick[] }): Promise<{ error: string | null }> {
+  try {
+    const { supabase, user } = await requireOwner();
+    const ok = (v: unknown, max: number) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= max;
+    for (const c of changes.slice(0, 30)) {
+      if (!ok(c.servings, 1000) || !ok(c.kcal, 100000) || !ok(c.protein_g, 10000) || !ok(c.carbs_g, 10000) || !ok(c.fat_g, 10000)) return { error: 'Check the numbers' };
+      const row = await getLog(supabase, String(c.log_id));
+      if (!row) return { error: 'That food is no longer in the log. Reload the page.' };
+      if (c.servings === 0) {
+        const { error } = await supabase.from('food_log').delete().eq('id', row.id);
+        if (error) throw new Error(error.message);
+        continue;
+      }
+      const next = adjustRow(row, { ...c, note: String(c.note).slice(0, 80) || 'Adjusted' });
+      const { error } = await supabase.from('food_log').update(next).eq('id', row.id);
+      if (error) throw new Error(error.message);
+      if (c.repeat && row.food_id && next.adjustment) {
+        const { error: hErr } = await supabase.from('foods').update({ habit: habitFrom(next.adjustment, next) }).eq('id', row.food_id);
+        if (hErr) throw new Error(hErr.message);
+      }
+    }
+    if (add?.items.length) {
+      if (!isDateKey(add.date) || !isMeal(add.meal)) return { error: 'Pick a meal' };
+      await logPicks(supabase, user.id, add.date, add.meal, add.items);
+    }
+  } catch (e) {
+    console.error('saveChanges', e);
+    return { error: 'Could not save that. Try again.' };
+  }
+  revalidatePath(BASE);
+  return { error: null };
+}
+
+// Puts an adjusted row back to the full portion.
+export async function undoAdjustment(fd: FormData) {
+  const { supabase } = await requireOwner();
+  const id = str(fd, 'id', 40);
+  const row = id ? await getLog(supabase, id) : null;
+  if (!row?.adjustment) return;
+  const { servings, kcal, protein_g, carbs_g, fat_g } = row.adjustment.base;
+  const { error } = await supabase.from('food_log').update({ servings, kcal, protein_g, carbs_g, fat_g, adjustment: null }).eq('id', row.id);
+  if (error) throw new Error(error.message);
+  revalidatePath(BASE);
+}
+
+// Stops changing a food every time I log it. What's logged stays as it is.
+export async function stopHabit(fd: FormData) {
+  const { supabase } = await requireOwner();
+  const id = str(fd, 'food_id', 40);
+  if (!id) return;
+  const { error } = await supabase.from('foods').update({ habit: null }).eq('id', id);
+  if (error) throw new Error(error.message);
+  revalidatePath(BASE, 'layout');
+}
+
+type PhotoPick = { adjust?: Habit | null; name: string; portion: string; match_food_id: string | null; servings: number; kcal: number; protein_g: number; carbs_g: number; fat_g: number; photo_path?: string | null };
 
 // Logs the items I ticked. A matched item logs that library food; a new one
 // is saved to my library first (one serving = the portion seen or described;
@@ -333,6 +438,12 @@ export async function logPhotoItems(fd: FormData) {
     throw new Error('Could not read the items');
   }
   if (!Array.isArray(picks) || !picks.length) throw new Error('Tick at least one item');
+  await logPicks(supabase, user.id, date, meal, picks);
+  revalidatePath(BASE);
+  redirect(todayHref(date));
+}
+
+async function logPicks(supabase: Db, ownerId: string, date: string, meal: Meal, picks: PhotoPick[]) {
   const clean = (v: unknown, max: number) => {
     const x = Number(v);
     if (!Number.isFinite(x) || x < 0 || x > max) throw new Error('Check the numbers');
@@ -341,11 +452,12 @@ export async function logPhotoItems(fd: FormData) {
   const rows = [];
   for (const p of picks.slice(0, 30)) {
     const servings = Math.max(0.25, clean(p.servings, 50));
-    const photo_path = typeof p.photo_path === 'string' && p.photo_path.length <= 300 && p.photo_path.startsWith(`${user.id}/food/`) ? p.photo_path : null;
-    const base = { eaten_on: date, meal, servings, photo_path, created_via: photo_path ? 'photo' : 'web' };
+    const photo_path = typeof p.photo_path === 'string' && p.photo_path.length <= 300 && p.photo_path.startsWith(`${ownerId}/food/`) ? p.photo_path : null;
+    const adjust = toHabit(p.adjust);
+    const base = { eaten_on: date, meal, photo_path, created_via: photo_path ? 'photo' : 'web' };
     const food = p.match_food_id ? await getFood(supabase, String(p.match_food_id)) : null;
     if (food) {
-      rows.push({ ...base, food_id: food.id, name: food.name, ...scale(food, servings) });
+      rows.push({ ...base, food_id: food.id, name: food.name, ...logged(food, servings, adjust) });
       continue;
     }
     const name = String(p.name ?? '').trim().slice(0, 200) || 'Food';
@@ -357,10 +469,8 @@ export async function logPhotoItems(fd: FormData) {
       .select('id')
       .single();
     if (error) throw new Error(error.message);
-    rows.push({ ...base, food_id: data.id as string, name, ...scale({ ...per, fiber_g: null }, servings) });
+    rows.push({ ...base, food_id: data.id as string, name, ...logged({ ...per, fiber_g: null }, servings, adjust) });
   }
   const { error } = await supabase.from('food_log').insert(rows);
   if (error) throw new Error(error.message);
-  revalidatePath(BASE);
-  redirect(todayHref(date));
 }

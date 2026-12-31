@@ -2,7 +2,8 @@
 
 import { revalidatePath } from 'next/cache';
 import { requireOwner } from '@/lib/life/auth';
-import { addDays, localToday } from '@/lib/life/metrics';
+import { isDateKey } from '@/lib/life/journal';
+import { addDays, localToday, weekStart } from '@/lib/life/metrics';
 import { VISION_TITLE, renderVision, type VisionFields } from '@/lib/life/vision';
 
 const monthEnd = (p: string) => new Date(Date.UTC(Number(p.slice(0, 4)), Number(p.slice(5, 7)), 0)).toISOString().slice(0, 10);
@@ -92,6 +93,42 @@ export async function setFocusGoal(formData: FormData) {
   });
   if (error) throw new Error(error.message);
   refresh();
+}
+
+// A week's commitment on one track, typed on Today: renames the goal it shows,
+// or sets the first one. An empty title drops the goal. Returns the id of the
+// goal now in the field, so a second edit renames it rather than adding another.
+export async function saveWeekThing(input: { week: string; track: string; id: string | null; title: string }): Promise<string | null> {
+  const { supabase } = await requireOwner();
+  const { week, track, id } = input;
+  const title = String(input.title).replace(/\s+/g, ' ').trim().slice(0, 200);
+  if (track !== 'health' && track !== 'business') throw new Error('Track must be health or business');
+  if (!isDateKey(week) || weekStart(week) !== week) throw new Error('A week goal needs its Monday');
+
+  let saved: string | null = null;
+  if (id) {
+    const { data, error } = await supabase
+      .from('goals')
+      .update(title ? { title } : { status: 'dropped' })
+      .eq('id', id)
+      .eq('horizon', 'week')
+      .eq('period', week)
+      .select('id');
+    if (error) throw new Error(error.message);
+    if (!data.length) throw new Error('That goal is gone');
+    saved = title ? id : null;
+  } else if (title) {
+    const { data, error } = await supabase
+      .from('goals')
+      .insert({ title, horizon: 'week', track, period: week, focus: true, due_on: addDays(week, 6), status: 'open' })
+      .select('id')
+      .single();
+    if (error) throw new Error(error.message);
+    saved = data.id;
+  }
+  refresh();
+  revalidatePath('/life/journal', 'layout');
+  return saved;
 }
 
 // The five-year vision: statement, core values (one per line), the picture in

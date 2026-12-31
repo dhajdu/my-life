@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { perServing, type Habit } from '@/lib/life/shared/food-adjust';
 import { SaveButton } from '@/components/life/SaveButton';
 
 type Per = { kcal: number; protein_g: number; carbs_g: number; fat_g: number };
@@ -11,15 +12,18 @@ const qty = (n: number) => (n === 0.5 ? '½' : n === 1.5 ? '1½' : String(n));
 
 // Wireframe B, bottom: the servings stepper with live calories and macros.
 // Submits food_id, servings, meal and date to the logFood action.
-export function ServingsPicker({ action, foodId, meal, date, per, serving }: {
+// A food I always change starts changed; unticking logs the full portion this once.
+export function ServingsPicker({ action, foodId, meal, date, food, serving }: {
   action: (fd: FormData) => Promise<void>;
   foodId: string;
   meal: string;
   date: string;
-  per: Per;
+  food: Per & { habit: Habit | null };
   serving: string;
 }) {
   const [servings, setServings] = useState(1);
+  const [usual, setUsual] = useState(true);
+  const per = perServing(food, usual ? food.habit : null);
   const step = (d: number) => setServings((s) => Math.max(0.25, Math.round((s + d) * 4) / 4));
   return (
     <form action={action} className="life-nut-pick">
@@ -40,6 +44,13 @@ export function ServingsPicker({ action, foodId, meal, date, per, serving }: {
           <button key={q} type="button" aria-pressed={servings === q} onClick={() => setServings(q)}>{qty(q)}</button>
         ))}
       </div>
+      {food.habit && (
+        <label className="life-nut-repeat">
+          <input type="checkbox" checked={usual} onChange={(e) => setUsual(e.target.checked)} />
+          {food.habit.note}, as you always do
+        </label>
+      )}
+      {food.habit && !usual && <input type="hidden" name="habit" value="off" />}
       <p className="life-nut-pick-sum">
         <b>{fmt(per.kcal * servings)} kcal</b> · P {fmt(per.protein_g * servings)} · C {fmt(per.carbs_g * servings)} · F {fmt(per.fat_g * servings)}
       </p>

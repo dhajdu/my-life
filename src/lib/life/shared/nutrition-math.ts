@@ -1,6 +1,8 @@
 // Nutrition types and maths with no server imports, shared by the website
 // (src/lib/life/nutrition.ts re-exports them) and the iPhone app (mobile/).
 
+import type { Adjustment, Habit } from './food-adjust';
+
 export const MEALS = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
 export type Meal = (typeof MEALS)[number];
 export const MEAL_LABEL: Record<Meal, string> = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snacks' };
@@ -26,6 +28,7 @@ export type Food = Macros & {
   fiber_g: number | null;
   source: 'off' | 'usda' | 'manual' | 'photo';
   use_count: number;
+  habit: Habit | null; // changed every time I log it
 };
 
 export type LogRow = Macros & {
@@ -37,6 +40,8 @@ export type LogRow = Macros & {
   servings: number;
   photo_path: string | null;
   created_at: string;
+  adjustment: Adjustment | null; // what I changed about it, and what it was
+  habit: Habit | null; // its food's, when I change it every time
 };
 
 export type Target = { starts_on: string; kcal: number | null; protein_g: number | null; carbs_g: number | null; fat_g: number | null; earn_back_exercise: boolean };

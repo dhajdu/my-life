@@ -7,11 +7,13 @@ import { Ring } from '@/components/life/health/Ring';
 import { Stat } from '@/components/life/health/Stat';
 import { RecoveryHeat } from '@/components/life/health/RecoveryHeat';
 import { StrainHeat } from '@/components/life/health/StrainHeat';
+import { WhoopCard } from '@/components/life/health/WhoopCard';
 import { getLongGoals } from '@/lib/life/focus';
 import { ZONE_WORD, dayScore, getHealth, WEIGHT, zone } from '@/lib/life/health';
 import { isDateKey, nextDay, prevDay } from '@/lib/life/journal';
 import { addDays, aggregate, formatDate, localToday, toMonthly, type Aggregation, type DailyPoint } from '@/lib/life/metrics';
 import { earnBack, getDay, getSeries } from '@/lib/life/nutrition';
+import { whoopConfigured, whoopConnection } from '@/lib/life/whoop';
 import { NutritionCard } from '@/components/life/nutrition/NutritionCard';
 
 export const metadata: Metadata = { title: 'Fitness', robots: { index: false, follow: false } };
@@ -37,8 +39,8 @@ function series(points: DailyPoint[], by: 'week' | 'month', agg: Aggregation = '
   return toMonthly(points, agg).map((p) => ({ x: formatDate(`${p.period}-01`, { month: 'short', year: '2-digit' }), value: Math.round(p.value * 10) / 10 }));
 }
 
-export default async function HealthPage({ searchParams }: { searchParams: Promise<{ range?: string | string[]; day?: string | string[] }> }) {
-  const { supabase } = await requireOwner();
+export default async function HealthPage({ searchParams }: { searchParams: Promise<{ range?: string | string[]; day?: string | string[]; whoop?: string | string[] }> }) {
+  const { supabase, user } = await requireOwner();
   const sp = await searchParams;
   const range: Range = typeof sp.range === 'string' && sp.range in RANGES ? (sp.range as Range) : '90d';
   const today = localToday();
@@ -46,13 +48,14 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
   const day = typeof sp.day === 'string' && isDateKey(sp.day) && sp.day < today ? sp.day : today;
   const href = (d: string) => `/life/health?range=${range}${d === today ? '' : `&day=${d}`}`;
 
-  const [health, dayHealth, goals, sourceRes, food, foodSeries] = await Promise.all([
+  const [health, dayHealth, goals, sourceRes, food, foodSeries, whoop] = await Promise.all([
     getHealth(supabase, today, days),
     day === today ? null : getHealth(supabase, today, 30, day),
     getLongGoals(supabase),
-    supabase.from('sources').select('name, last_run_at, last_status').eq('slug', 'whoop').maybeSingle(),
+    supabase.from('sources').select('last_run_at, last_status').eq('slug', 'whoop').maybeSingle(),
     getDay(supabase, today),
     getSeries(supabase, addDays(today, -6), today),
+    whoopConnection(user.id),
   ]);
   const food7 = foodSeries.kcal.filter((p) => p.value > 0);
   const foodAvg7 = food7.length ? food7.reduce((a, p) => a + p.value, 0) / food7.length : null;
@@ -65,7 +68,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
   const z = score === null ? null : zone(score);
   const shownOn = day === today ? h.recovery.last?.date ?? today : day;
   const daily = range === '90d';
-  const source = sourceRes.data as { name: string; last_run_at: string | null; last_status: string | null } | null;
+  const source = sourceRes.data as { last_run_at: string | null; last_status: string | null } | null;
 
   const by = daily ? 'week' : 'month';
   const charts: { title: string; stat: typeof s.sleep; bars?: boolean; target?: number | null; agg?: Aggregation; domain?: [number | null, number | null] }[] = [
@@ -116,6 +119,14 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
           </div>
         </section>
 
+        <WhoopCard
+          connected={!!whoop}
+          configured={whoopConfigured()}
+          lastRunAt={source?.last_run_at ?? null}
+          lastStatus={source?.last_status ?? null}
+          note={typeof sp.whoop === 'string' ? sp.whoop : undefined}
+        />
+
         <NutritionCard totals={food.totals} target={food.target} earned={foodEarned} avg7={foodAvg7} logged7={food7.length} />
 
         <div className="grid md:grid-cols-2 gap-4">
@@ -158,10 +169,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
         </div>
 
         <p className="text-xs text-muted">
-          {source
-            ? `${source.name}: last sync ${source.last_run_at ? formatDate(source.last_run_at.slice(0, 10)) : 'never'}${source.last_status?.startsWith('error') ? ` · ${source.last_status}` : ''}.`
-            : 'No Whoop source registered.'}{' '}
-          <Link href="/life/sources" className="font-semibold text-blue">Sources</Link>
+          Every feed and its last run: <Link href="/life/sources" className="font-semibold text-blue">Sources</Link>
         </p>
       </div>
     </div>

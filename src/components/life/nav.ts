@@ -1,7 +1,7 @@
 import {
-  CalendarDays, CloudDownload, Dumbbell, Flag, GitCommitVertical, HeartPulse, History, House, IdCard,
+  CalendarDays, ChartCandlestick, CloudDownload, Dumbbell, Flag, GitCommitVertical, HeartPulse, History, House, IdCard,
   Images, KeyRound, Megaphone, Plane, Presentation, Rocket, Settings, Stethoscope, Sun, Timer,
-  Trophy, UserRound, Users, Utensils, type LucideIcon,
+  TrendingUp, Trophy, UserRound, Users, Utensils, type LucideIcon,
 } from 'lucide-react';
 
 // Every /life page the nav reaches. The sidebar draws it the way Rentwest's
@@ -15,6 +15,7 @@ export type Area = { key: string; label: string; icon: LucideIcon; pages: Page[]
 export const ALWAYS: Page[] = [
   { href: '/life/journal', label: 'Today', icon: Sun },
   { href: '/life/one-thing', label: 'The One Thing', icon: Flag, also: ['/life/goals'] },
+  { href: '/life/investments', label: 'Investments', icon: TrendingUp },
   { href: '/life/travel', label: 'Travel', icon: Plane },
 ];
 
@@ -47,8 +48,9 @@ export const AREAS: Area[] = [
 
 export const ALL_PAGES: Page[] = [...ALWAYS, ...AREAS.flatMap((a) => a.pages)];
 
-/** What ⌘K finds besides the nav's pages: The One Thing's tabs. */
+/** What ⌘K finds besides the nav's pages: the tabs of Investments and The One Thing. */
 export const EXTRA_PAGES: (Page & { area: string })[] = [
+  { href: '/life/investments/chart', label: 'Chart', icon: ChartCandlestick, area: 'Investments' },
   { href: '/life/goals', label: 'Goals', icon: Trophy, area: 'The One Thing' },
   { href: '/life/goals/record', label: 'Track record', icon: History, area: 'The One Thing' },
 ];

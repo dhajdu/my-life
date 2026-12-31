@@ -22,16 +22,12 @@ async function load() {
   return { sources: sources as Source[] | null, runs: runs as Run[] | null, whoop, now: Date.now() };
 }
 
-export default async function SourcesPage({ searchParams }: { searchParams: Promise<{ whoop?: string }> }) {
-  const [{ sources, runs, whoop, now }, params] = await Promise.all([load(), searchParams]);
+export default async function SourcesPage() {
+  const { sources, runs, whoop, now } = await load();
 
   return (
     <div className="max-w-4xl space-y-6">
       <PageHeader title="Sources" subtitle="Is everything still flowing?" />
-
-      {params.whoop === 'connected' && whoop && <p className="text-sm text-muted">Connected to Whoop as {whoop.account_email ?? 'your account'}.</p>}
-      {params.whoop === 'error' && <p className="text-sm text-magenta">Whoop did not finish connecting. Try again.</p>}
-      {params.whoop === 'config' && <p className="text-sm text-magenta">Whoop is not set up: WHOOP_CLIENT_ID and WHOOP_CLIENT_SECRET are missing.</p>}
 
       <Card>
         {!sources?.length ? (

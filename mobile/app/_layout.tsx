@@ -5,6 +5,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import * as SplashScreen from "expo-splash-screen";
 import { AuthProvider, useAuth } from "@/auth/session";
+import { usePush } from "@/lib/push";
 import { ToastProvider } from "@/toast";
 import { C } from "@/ui";
 
@@ -17,6 +18,7 @@ function Gate() {
   const { status } = useAuth();
   const segments = useSegments();
   const router = useRouter();
+  usePush(status === "signedIn");
   useEffect(() => {
     if (status === "loading") return;
     SplashScreen.hideAsync().catch(() => undefined);
@@ -33,6 +35,7 @@ function Gate() {
         <Stack.Screen name="sign-in" options={{ headerShown: false }} />
         <Stack.Screen name="food/add" options={{ title: "Add food", presentation: "modal" }} />
         <Stack.Screen name="food/describe" options={{ title: "Describe or photo", presentation: "modal" }} />
+        <Stack.Screen name="food/adjust" options={{ title: "Adjust", presentation: "modal" }} />
         <Stack.Screen name="food/week" options={{ title: "What you ate", headerBackTitle: "Food" }} />
         <Stack.Screen name="food/scan" options={{ title: "Scan a barcode", presentation: "modal" }} />
         <Stack.Screen name="focus" options={{ headerShown: false, presentation: "fullScreenModal", animation: "fade" }} />

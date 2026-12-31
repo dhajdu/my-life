@@ -1,4 +1,4 @@
-// Neon Night: the app's look. Dark glass,
+// Neon Night: the app's look (docs/plans/my-life-ui/neon.html). Dark glass,
 // the brand's mint, magenta and blue as light, rings that fill and glow,
 // numbers that count up, and split-flap letters for travel.
 import { useEffect, useRef, useState, type ReactNode } from "react";

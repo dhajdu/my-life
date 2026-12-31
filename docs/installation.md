@@ -113,7 +113,7 @@ Weight, body fat, steps, workouts, active energy, sleep, resting heart rate and 
 
 ### Whoop
 
-At developer.whoop.com create an app with the redirect URL `<your site>/life/auth/whoop/callback` and the scopes for recovery, cycles, sleep, workouts and profile. Set `WHOOP_CLIENT_ID` and `WHOOP_CLIENT_SECRET`, redeploy, then click **Connect Whoop** on the Sources page. The sync runs every six hours on Vercel Pro, or daily on the free plan.
+At developer.whoop.com create an app with the redirect URL `<your site>/life/auth/whoop/callback` and the scopes for recovery, cycles, sleep, workouts and profile. Set `WHOOP_CLIENT_ID` and `WHOOP_CLIENT_SECRET`, redeploy, then click **Connect Whoop** on the Fitness page. The sync runs every six hours on Vercel Pro, or daily on the free plan.
 
 ### Google Photos
 
@@ -122,6 +122,10 @@ In Google Cloud, create a project, turn on the Photos Picker API, and create an 
 ### Blood tests
 
 Lab panels come in with `scripts/life/import-lab.ts` from a JSON transcription of the report (its header shows the format). The nine tracked markers are set up in US units by `02-starter.sql`; if your lab reports in mmol/L, change the units and ranges there before your first import.
+
+### Investments
+
+Prices need no key. The page starts empty: tell your agent what you own and what you want to watch, and it follows [the Investments guide](investments.md). Phone alerts for a leveraged position are optional and need a paid Vercel plan and your own build of the iPhone app.
 
 ### An MCP assistant
 

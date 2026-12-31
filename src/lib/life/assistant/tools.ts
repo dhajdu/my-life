@@ -3,6 +3,7 @@ import { lifeAdmin } from '@/lib/life/supabase-admin';
 import { addDays, localToday, weekStart } from '@/lib/life/metrics';
 import { lifeTimeZone } from '@/lib/life/profile';
 import { fold } from '@/lib/life/food-search';
+import { logValues, toHabit } from '@/lib/life/shared/food-adjust';
 
 // Tools for the personal assistant (any MCP client). Every query runs through
 // life_assistant_run as the life_assistant role, so Postgres limits it to the
@@ -64,7 +65,7 @@ async function logMeasurement(owner: string, slug: string, day: string, value: n
 
 
 const MEALS = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
-type FoodRow = { id: string; name: string; brand: string | null; serving_qty: number; serving_unit: string; kcal: number; protein_g: number | null; carbs_g: number | null; fat_g: number | null; use_count: number };
+type FoodRow = { id: string; name: string; brand: string | null; serving_qty: number; serving_unit: string; kcal: number; protein_g: number | null; carbs_g: number | null; fat_g: number | null; use_count: number; habit: unknown };
 
 // The library food a spoken name means: an exact name first (accents
 // ignored), then one whose name holds every word, most used first.
@@ -80,7 +81,6 @@ function matchFood(foods: FoodRow[], name: string): FoodRow | null {
   return hits.sort((a, b) => b.use_count - a.use_count)[0] ?? null;
 }
 
-const r1 = (n: number) => Math.round(n * 10) / 10;
 
 const NUTRITION_DAYS = `select eaten_on, round(sum(kcal)) as kcal, round(sum(protein_g)) as protein_g, round(sum(carbs_g)) as carbs_g, round(sum(fat_g)) as fat_g, count(*) as items
   from food_log where eaten_on between ($1->>'from')::date and ($1->>'to')::date group by eaten_on order by eaten_on`;
@@ -332,7 +332,7 @@ export const TOOLS: Tool[] = [
       const day = date(args.date, localToday());
       const items = Array.isArray(args.items) ? (args.items as Args[]).slice(0, 12) : [];
       if (!items.length) throw new Error('Give at least one food');
-      const foods = (await q(owner, `select id, name, brand, serving_qty, serving_unit, kcal, protein_g, carbs_g, fat_g, use_count from foods`)) as unknown as FoodRow[];
+      const foods = (await q(owner, `select id, name, brand, serving_qty, serving_unit, kcal, protein_g, carbs_g, fat_g, use_count, habit from foods`)) as unknown as FoodRow[];
 
       const plan = items.map((it) => {
         const name = String(it.food ?? '').trim().slice(0, 200);
@@ -360,29 +360,21 @@ export const TOOLS: Tool[] = [
             owner,
             `insert into foods (name, serving_qty, serving_unit, kcal, protein_g, carbs_g, fat_g, source)
              values ($1->>'name', 1, $1->>'unit', ($1->>'kcal')::numeric, ($1->>'protein_g')::numeric, ($1->>'carbs_g')::numeric, ($1->>'fat_g')::numeric, 'manual')
-             returning id, name, brand, serving_qty, serving_unit, kcal, protein_g, carbs_g, fat_g, use_count`,
+             returning id, name, brand, serving_qty, serving_unit, kcal, protein_g, carbs_g, fat_g, use_count, habit`,
             { name: p.name, unit, ...per }
           );
           f = created[0] as unknown as FoodRow;
           foods.push(f);
         }
-        const k = p.servings;
-        rows.push({
-          food_id: f.id,
-          name: f.name,
-          servings: k,
-          kcal: r1(Number(f.kcal) * k),
-          protein_g: r1(Number(f.protein_g ?? 0) * k),
-          carbs_g: r1(Number(f.carbs_g ?? 0) * k),
-          fat_g: r1(Number(f.fat_g ?? 0) * k),
-        });
+        const per = { kcal: Number(f.kcal), protein_g: Number(f.protein_g ?? 0), carbs_g: Number(f.carbs_g ?? 0), fat_g: Number(f.fat_g ?? 0) };
+        rows.push({ food_id: f.id, name: f.name, ...logValues(per, p.servings, toHabit(f.habit)) });
       }
       const logged = await q(
         owner,
-        `insert into food_log (eaten_on, meal, food_id, name, servings, kcal, protein_g, carbs_g, fat_g, created_via)
-         select ($1->>'date')::date, $1->>'meal', r.food_id, r.name, r.servings, r.kcal, r.protein_g, r.carbs_g, r.fat_g, 'assistant'
-         from jsonb_to_recordset($1->'rows') as r(food_id uuid, name text, servings numeric, kcal numeric, protein_g numeric, carbs_g numeric, fat_g numeric)
-         returning name, servings, kcal, protein_g, carbs_g, fat_g`,
+        `insert into food_log (eaten_on, meal, food_id, name, servings, kcal, protein_g, carbs_g, fat_g, adjustment, created_via)
+         select ($1->>'date')::date, $1->>'meal', r.food_id, r.name, r.servings, r.kcal, r.protein_g, r.carbs_g, r.fat_g, r.adjustment, 'assistant'
+         from jsonb_to_recordset($1->'rows') as r(food_id uuid, name text, servings numeric, kcal numeric, protein_g numeric, carbs_g numeric, fat_g numeric, adjustment jsonb)
+         returning name, servings, kcal, protein_g, carbs_g, fat_g, adjustment->>'note' as adjusted`,
         { date: day, meal, rows }
       );
       const totals = await q(owner, NUTRITION_DAYS, { from: day, to: day });

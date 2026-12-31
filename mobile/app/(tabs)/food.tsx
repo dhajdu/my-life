@@ -3,7 +3,7 @@ import { Alert, Pressable, Text, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { addDays, longDate, today } from "@/lib/dates";
-import { deleteLog, fmtQty, getDay, MACRO_PRESETS, macroStatus, MEAL_LABEL, MEALS, mealForHour, presetOf, setMacroPreset, signPhotos, type Day, type LogRow, type MacroKey, type MacroPreset } from "@/lib/nutrition";
+import { deleteLog, deleteLogs, fmtQty, getDay, MACRO_PRESETS, macroStatus, MEAL_LABEL, MEALS, mealForHour, presetOf, setMacroPreset, signPhotos, stopHabit, undoAdjustment, type Day, type LogRow, type MacroKey, type MacroPreset, type Meal } from "@/lib/nutrition";
 import { Bar, Button, C, Card, Err, fmt, Loading, Muted, Screen, Segmented } from "@/ui";
 import { ItemMacros } from "@/ItemMacros";
 import { Banner, shotsOf, Thumb } from "@/MealPhotos";
@@ -41,6 +41,23 @@ export default function Food() {
     Alert.alert("Remove from the log?", `${r.name}, ${fmt(r.kcal)} kcal`, [
       { text: "Cancel", style: "cancel" },
       { text: "Remove", style: "destructive", onPress: async () => { try { await deleteLog(r.id); load(); } catch (e) { setError(String(e)); } } },
+    ]);
+
+  const adjust = (meal: Meal, r?: LogRow) => router.push({ pathname: "/food/adjust", params: { meal, date, ...(r ? { only: r.id, name: r.name } : {}) } });
+  const run = async (work: () => Promise<void>, done: string) => {
+    try {
+      await work();
+      toast(done);
+      load();
+    } catch (e) {
+      toast({ text: e instanceof Error ? e.message : String(e), tone: "error" });
+    }
+  };
+
+  const clear = (meal: Meal, rows: LogRow[]) =>
+    Alert.alert(`Clear ${MEAL_LABEL[meal]}?`, `Removes all ${rows.length} food${rows.length === 1 ? "" : "s"}, ${fmt(rows.reduce((n, r) => n + r.kcal, 0))} kcal.`, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Clear", style: "destructive", onPress: async () => { try { await deleteLogs(rows.map((r) => r.id)); load(); } catch (e) { setError(String(e)); } } },
     ]);
 
   const pickSplit = async (p: MacroPreset | "custom") => {
@@ -122,22 +139,55 @@ export default function Food() {
                   <View key={r.id} style={{ borderBottomWidth: 0.5, borderBottomColor: C.line }}>
                     <Pressable onPress={() => setOpen(open === r.id ? null : r.id)} onLongPress={() => remove(r)} accessibilityRole="button" accessibilityState={{ expanded: open === r.id }} style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8 }}>
                       <Thumb row={r} urls={urls} />
-                      <Text style={{ color: C.text, flex: 1, fontSize: 15 }} numberOfLines={2}>{r.name}{r.servings !== 1 ? <Text style={{ color: C.muted }}>{` × ${fmtQty(r.servings)}`}</Text> : null}</Text>
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ color: C.text, fontSize: 15 }} numberOfLines={2}>{r.name}{r.servings !== 1 ? <Text style={{ color: C.muted }}>{` × ${fmtQty(r.servings)}`}</Text> : null}</Text>
+                        {r.adjustment ? <Text style={{ color: C.muted, fontSize: 13, marginTop: 1 }}>{r.adjustment.note}</Text> : null}
+                      </View>
                       <Text style={{ color: C.navy, fontWeight: "600", fontVariant: ["tabular-nums"] }}>{fmt(r.kcal)}</Text>
                       <Ionicons name={open === r.id ? "chevron-up" : "chevron-down"} size={16} color={C.muted} />
                     </Pressable>
-                    {open === r.id ? <ItemMacros m={r} name={r.name} onRemove={() => remove(r)} /> : null}
+                    {open === r.id ? (
+                      <>
+                        <ItemMacros m={r} name={r.name} onRemove={() => remove(r)} />
+                        <View style={{ flexDirection: "row", gap: 20, paddingBottom: 12 }}>
+                          <Link label="Adjust" of={r.name} onPress={() => adjust(meal, r)} />
+                          {r.adjustment ? <Link label="Undo adjustment" of={r.name} onPress={() => run(() => undoAdjustment(r), "Back to the full portion")} /> : null}
+                        </View>
+                        {r.habit && r.food_id ? (
+                          <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingBottom: 12 }}>
+                            <Text style={{ color: C.muted, fontSize: 13, flex: 1 }}>Every time you log this: {r.habit.note}</Text>
+                            <Link label="Stop" of={`changing ${r.name} every time`} onPress={() => run(() => stopHabit(r.food_id!), "Stopped")} />
+                          </View>
+                        ) : null}
+                      </>
+                    ) : null}
                   </View>
                 ))}
-                <Pressable onPress={() => router.push({ pathname: "/food/add", params: { meal, date } })} hitSlop={6} style={{ paddingTop: 10 }}>
-                  <Text style={{ color: C.blue, fontWeight: "700" }}>+ {MEAL_LABEL[meal]}</Text>
-                </Pressable>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 20, paddingTop: 10 }}>
+                  <Pressable onPress={() => router.push({ pathname: "/food/add", params: { meal, date } })} hitSlop={6}>
+                    <Text style={{ color: C.blue, fontWeight: "700" }}>+ {MEAL_LABEL[meal]}</Text>
+                  </Pressable>
+                  {rows.length ? <Link label="Adjust" of={MEAL_LABEL[meal]} onPress={() => adjust(meal)} /> : null}
+                  {rows.length ? (
+                    <Pressable style={{ marginLeft: "auto" }} onPress={() => clear(meal, rows)} hitSlop={6} accessibilityRole="button" accessibilityLabel={`Clear ${MEAL_LABEL[meal]}`}>
+                      <Text style={{ color: C.muted, fontWeight: "600" }}>Clear</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
               </Card>
             );
           })
         : null}
-      {day ? <Muted>Tap a food to see its macros or remove it.</Muted> : null}
+      {day ? <Muted>Tap a food to see its macros, adjust it or remove it.</Muted> : null}
     </Screen>
+  );
+}
+
+function Link({ label, of, onPress }: { label: string; of: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} hitSlop={8} accessibilityRole="button" accessibilityLabel={`${label}: ${of}`}>
+      <Text style={{ color: C.blue, fontWeight: "700" }}>{label}</Text>
+    </Pressable>
   );
 }
 

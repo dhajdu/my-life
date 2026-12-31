@@ -21,15 +21,15 @@ npm run build
 ## Map
 
 - `src/app/life/`: the app's pages (`(app)/` behind sign-in), `login/`, and the OAuth routes in `auth/`
-- `src/app/api/life/`: Ask, the ingest endpoints (Gmail, Apple Health), the cron jobs (Whoop, monthly review), the MCP endpoint, file and photo routes
-- `src/components/life/`: the UI, grouped by area (`travel/`, `health/`, `goals/`, `focus/`, `journal/`)
-- `src/lib/life/`: data access and logic. `profile.ts` (owner and home), `metrics.ts` (dates, periods, metrics), `trips.ts` and `extract/` (travel), `review.ts` (monthly review), `ask/` (the Ask assistant), `assistant/` (MCP tools)
+- `src/app/api/life/`: Ask, the ingest endpoints (Gmail, Apple Health), the cron jobs (Whoop, monthly review, prices), the MCP endpoint, file and photo routes
+- `src/components/life/`: the UI, grouped by area (`travel/`, `health/`, `goals/`, `focus/`, `journal/`, `investments/`)
+- `src/lib/life/`: data access and logic. `profile.ts` (owner and home), `metrics.ts` (dates, periods, metrics), `trips.ts` and `extract/` (travel), `review.ts` (monthly review), `investments.ts`, `prices.ts` and `candles.ts` (investments), `ask/` (the Ask assistant), `assistant/` (MCP tools)
 - `src/lib/life/supabase-admin.ts`: server-only client with the secret key; it bypasses row-level security
 - `src/proxy.ts`: session refresh and the sign-in redirect for `/life`
 - `supabase/`: `00-prereqs.sql`, `01-schema.sql`, `02-starter.sql` build a new database; `demo/` holds sample data; `upgrades/` holds changes for existing installs
 - `apps-script/`: the Gmail sweep that sends travel emails to `/api/life/ingest`
 - `scripts/life/`: one-off importers (Whoop CSV, lab panels) and the trip rebuild
-- `docs/`: `installation.md` and `maintenance.md`. Keep them in step when you change setup, settings or scheduled jobs
+- `docs/`: `installation.md`, `maintenance.md` and `investments.md` (how to add and change holdings). Keep them in step when you change setup, settings or scheduled jobs
 
 ## Authorization
 
@@ -43,7 +43,8 @@ There is one owner. `public.life_settings.owner_email` is the only address the d
 ## Database
 
 - Row-level security stays on for every table. Owner tables carry `owner_id` and an owner-only policy.
-- Ask reads through the `life_reader` role and only the tables granted to it; the MCP assistant runs as `life_assistant` with its own short list. Do not grant either role `logins`, `addresses`, `entry_documents` or `integrations`, or execute on `login_password_reveal`.
+- Ask reads through the `life_reader` role and only the tables granted to it; the MCP assistant runs as `life_assistant` with its own short list. Do not grant either role `logins`, `addresses`, `entry_documents`, `integrations`, `holdings` or `holding_changes`, or execute on `login_password_reveal`.
+- Holdings change only through `holding_change()`, which writes the history too. Never put real holdings in a file or a migration.
 - Security-definer functions set a locked `search_path` and revoke default execute.
 - To change the database, add a numbered file to `supabase/upgrades/` (for example `001_add_mood.sql`), keep it additive and safe to run twice, and apply it to your project with psql.
 - When a table Ask should know about changes, update `src/lib/life/ask/schema.ts`.

@@ -20,6 +20,7 @@ How to keep My Life running: what runs on its own, backups, updates, keys, costs
 |---|---|---|
 | Whoop sync (`/api/life/cron/whoop`) | Every six hours (daily on the free Vercel plan) | Pulls recovery, strain and sleep |
 | Monthly review (`/api/life/cron/review`) | Daily at 23:00 UTC; acts only on the 1st of the month in your time zone | Drafts last month's review from your data |
+| Prices (`/api/life/cron/prices`) | Off until you schedule it ([Investments guide](investments.md)); prices also update whenever the page is open | Refreshes prices and sends the phone alert for a long near its wipeout price |
 | Gmail sweep (Apps Script, in your Google account) | Hourly | Sends new booking emails to the app |
 | Health Auto Export (on your iPhone) | Daily | Sends Apple Health numbers |
 
@@ -94,8 +95,9 @@ Vercel keeps every deployment. In the Vercel dashboard, Deployments, open the la
 
 - Only your email can sign up, enforced in the database. Every other address is refused.
 - Row-level security is on for every table. The app's server code uses the secret key and checks that the caller is you on every page and action.
-- Ask and the MCP assistant run as restricted database roles. Neither can read your logins inventory, addresses or OAuth tokens.
-- Nothing is shared with anyone. Claude sees what the AI features send it, through Vercel AI Gateway (questions and the data that answers them, the month's material, booking, visa and arrival card emails with their PDFs, meal photos and descriptions) and nothing else.
+- Ask and the MCP assistant run as restricted database roles. Neither can read your logins inventory, addresses, holdings or OAuth tokens.
+- Holdings are never sent anywhere. Yahoo Finance and CoinGecko see the names of what you hold and watch, not how much; Bybit sees which contracts your browser charts. A phone alert passes through Expo and Apple with the coin's name and price.
+- Nothing else is shared with anyone. Claude sees what the AI features send it, through Vercel AI Gateway (questions and the data that answers them, the month's material, booking, visa and arrival card emails with their PDFs, meal photos and descriptions) and nothing else.
 - Passwords saved on the Accounts page are encrypted in Supabase Vault and decrypted only when you, signed in, tap the eye or copy one. Anyone with your Supabase dashboard or secret key could read them, so protect both, or leave the password empty and keep it in your password manager. Full card numbers are refused.
 
 ---

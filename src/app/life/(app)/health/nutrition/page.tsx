@@ -14,14 +14,8 @@ export const metadata: Metadata = { title: 'Nutrition', robots: { index: false, 
 
 const BASE = '/life/health/nutrition';
 
-const WHOOP_NOTE: Record<string, string> = {
-  ok: 'Synced with Whoop.',
-  error: 'The Whoop sync failed. The last good data is still shown.',
-  off: 'Whoop is not connected. Connect it under Sources.',
-};
-
 // Today (wireframe A): calories left, macros, and the day's log by meal.
-export default async function NutritionPage({ searchParams }: { searchParams: Promise<{ date?: string | string[]; whoop?: string }> }) {
+export default async function NutritionPage({ searchParams }: { searchParams: Promise<{ date?: string | string[] }> }) {
   const { supabase } = await requireOwner();
   const sp = await searchParams;
   const today = localToday();
@@ -47,13 +41,9 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
             <Link href={href(prevDay(date))} className={buttonClass} aria-label="Previous day">‹</Link>
             {date !== today && <Link href={href(today)} className={buttonClass}>Today</Link>}
             {date < today && <Link href={href(nextDay(date))} className={buttonClass} aria-label="Next day">›</Link>}
-            <form action="/api/life/whoop/sync" method="post">
-              <button className={buttonClass} type="submit">Sync Whoop</button>
-            </form>
           </div>
         }
       />
-      {typeof sp.whoop === 'string' && WHOOP_NOTE[sp.whoop] && <p className="mb-4 text-sm text-muted">{WHOOP_NOTE[sp.whoop]}</p>}
       <div className="space-y-4">
         <DaySummary totals={day.totals} target={day.target} whenLabel={when} earned={earned} burned={burned} burnedSoFar={date === today} />
         {MEALS.map((m) => (

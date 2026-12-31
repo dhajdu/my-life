@@ -86,8 +86,7 @@ export default async function AddFoodPage({ searchParams }: { searchParams: Prom
       {picked && (
         <section className="life-card life-nut-picked" aria-label={`Add ${picked.name}`}>
           <h2>{picked.name}{picked.brand && <small> · {picked.brand}</small>}</h2>
-          <ServingsPicker action={logFood} foodId={picked.id} meal={meal} date={date} serving={servingLabel(picked)}
-            per={{ kcal: picked.kcal, protein_g: picked.protein_g, carbs_g: picked.carbs_g, fat_g: picked.fat_g }} />
+          <ServingsPicker action={logFood} foodId={picked.id} meal={meal} date={date} serving={servingLabel(picked)} food={picked} />
         </section>
       )}
 

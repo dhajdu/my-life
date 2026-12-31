@@ -35,10 +35,12 @@ Unqualified table names resolve to public. Only public is readable.
   per metric per day. Monthly roll-up uses metrics.aggregation.
 - foods: name, brand, serving_qty, serving_unit, serving_grams, kcal, protein_g,
   carbs_g, fat_g, fiber_g, sugar_g, sodium_mg (all per serving), source
-  (off|usda|manual|photo), use_count, last_used_at. The food library.
+  (off|usda|manual|photo), use_count, last_used_at, habit jsonb ({note, delta}:
+  a change applied every time it is logged, or null). The food library.
 - food_log: eaten_on date, meal (breakfast|lunch|dinner|snack), food_id -> foods,
   name, servings, kcal, protein_g, carbs_g, fat_g (totals for the row),
-  created_via (web|photo|assistant|mobile). One row per thing eaten. Daily
+  created_via (web|photo|assistant|mobile), adjustment jsonb ({note, base}: what
+  I changed, e.g. half the rice off, and the full portion's numbers, or null). One row per thing eaten. Daily
   totals are also in measurements under metrics kcal_in, protein_g, carbs_g, fat_g.
 - nutrition_targets: starts_on date, kcal, protein_g, carbs_g, fat_g, mode,
   earn_back_exercise. The target for a day is the latest row with starts_on <= it.

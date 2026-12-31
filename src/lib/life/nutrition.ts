@@ -7,14 +7,17 @@ import { getDailySeries, getMetrics, type Db, type DailyPoint } from './metrics'
 // only reads and writes the three tables. Plan: docs/plans/nutrition-tracker.html.
 
 export { MEALS, MEAL_LABEL, isMeal, mealForHour, scale, sum, servingLabel, fmtQty, targetOn, earnBack, budgetOn, rolling, MIN_ADAPTIVE_DAYS, adaptiveEstimate, MACRO_PRESETS, macroGrams, presetOf, macroStatus } from './shared/nutrition-math';
+export { adjustRow, applyDelta, habitFrom, logValues, perServing, reserveRow, toAdjustment, toHabit } from './shared/food-adjust';
+export type { Adjustment, FoodChange, Habit } from './shared/food-adjust';
 export { foodIcon, photosOf } from './shared/food-look';
 export type { MacroPreset, MacroKey } from './shared/nutrition-math';
 export type { Meal, Macros, Food, LogRow, Target, Adaptive } from './shared/nutrition-math';
-import { MEALS, scale, sum, type Meal, type Macros, type Food, type LogRow, type Target } from './shared/nutrition-math';
+import { logValues, toAdjustment, toHabit } from './shared/food-adjust';
+import { MEALS, sum, type Meal, type Macros, type Food, type LogRow, type Target } from './shared/nutrition-math';
 
-export const FOOD_COLUMNS = 'id, name, brand, serving_qty, serving_unit, serving_grams, kcal, protein_g, carbs_g, fat_g, fiber_g, source, use_count';
+export const FOOD_COLUMNS = 'id, name, brand, serving_qty, serving_unit, serving_grams, kcal, protein_g, carbs_g, fat_g, fiber_g, source, use_count, habit';
 const TARGET_COLUMNS = 'starts_on, kcal, protein_g, carbs_g, fat_g, earn_back_exercise';
-const LOG_COLUMNS = 'id, eaten_on, meal, food_id, name, servings, kcal, protein_g, carbs_g, fat_g, photo_path, created_at';
+const LOG_COLUMNS = 'id, eaten_on, meal, food_id, name, servings, kcal, protein_g, carbs_g, fat_g, photo_path, created_at, adjustment, foods(habit)';
 
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 
@@ -33,6 +36,7 @@ function toFood(r: Record<string, unknown>): Food {
     fiber_g: num(r.fiber_g),
     source: r.source as Food['source'],
     use_count: Number(r.use_count ?? 0),
+    habit: toHabit(r.habit),
   };
 }
 
@@ -54,6 +58,8 @@ function toLog(r: Record<string, unknown>): LogRow {
     fat_g: Number(r.fat_g),
     photo_path: (r.photo_path as string | null) ?? null,
     created_at: r.created_at as string,
+    adjustment: toAdjustment(r.adjustment),
+    habit: toHabit((r.foods as { habit?: unknown } | null)?.habit),
   };
 }
 
@@ -140,7 +146,7 @@ export async function getSavedMeals(db: Db, meal?: Meal): Promise<SavedMeal[]> {
       .filter((i) => i.foods)
       .sort((a, b) => a.sort_order - b.sort_order)
       .map((i) => ({ food: toFood(i.foods!), servings: Number(i.servings) }));
-    return { id: m.id as string, name: m.name as string, meal: (m.meal as Meal | null) ?? null, items, totals: sum(items.map((i) => scale(i.food, i.servings))) };
+    return { id: m.id as string, name: m.name as string, meal: (m.meal as Meal | null) ?? null, items, totals: sum(items.map((i) => logValues(i.food, i.servings, i.food.habit))) };
   });
   return meal ? [...meals.filter((m) => m.meal === meal), ...meals.filter((m) => m.meal !== meal)] : meals;
 }
