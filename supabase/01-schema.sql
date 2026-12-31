@@ -2139,3 +2139,11 @@ begin
 end $$;
 
 notify pgrst, 'reload schema';
+
+-- ===================================================== 20261231000000_any_account.sql
+
+-- A holding can sit in any account: a broker, an exchange, a wallet, a pension.
+-- The name is free text, shown as it is written.
+alter table public.holdings drop constraint if exists holdings_account_check;
+alter table public.holdings add constraint holdings_account_check check (length(btrim(account)) between 1 and 60);
+comment on column public.holdings.account is 'Where it is held, in the owner''s own words, e.g. My broker.';

@@ -125,7 +125,7 @@ Lab panels come in with `scripts/life/import-lab.ts` from a JSON transcription o
 
 ### Investments
 
-Prices need no key. The page starts empty: tell your agent what you own and what you want to watch, and it follows [the Investments guide](investments.md). Phone alerts for a leveraged position are optional and need a paid Vercel plan and your own build of the iPhone app.
+Prices need no key. The page starts empty. Give your agent an export, a statement or a screenshot from any broker or exchange, or just tell it what you own, and it follows [the Investments guide](investments.md). Phone alerts for a leveraged position are optional and need a paid Vercel plan and your own build of the iPhone app.
 
 ### An MCP assistant
 

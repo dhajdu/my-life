@@ -203,7 +203,7 @@ export function ChartDesk({ names, start, positions, drawings: saved, at }: { na
           </p>
           <p className="life-ch-far">
             {off.map((l) => (
-              <span key={`${l.label}${l.price}`} style={{ color: LEVEL_COLOR[l.label] }}><b>{l.label} {plain(l.price)}</b> {l.price < price! ? '↓' : '↑'} {Math.abs(((l.price - price!) / price!) * 100).toFixed(1)}% {l.price < price! ? 'below' : 'above'}</span>
+              <span key={`${l.label}${l.price}`} style={{ color: LEVEL_COLOR[l.label] }}><b>{l.label}{l.estimate && ' est.'} {plain(l.price)}</b> {l.price < price! ? '↓' : '↑'} {Math.abs(((l.price - price!) / price!) * 100).toFixed(1)}% {l.price < price! ? 'below' : 'above'}</span>
             ))}
           </p>
           <div className="life-ch-stage">
