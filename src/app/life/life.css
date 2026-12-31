@@ -371,7 +371,7 @@
 .life-dots.is-hot { stroke: var(--life-blue); opacity: 0.35; }
 .life-home-dot { fill: var(--life-magenta); stroke: #fff; stroke-width: 1; }
 .life-pin-dot { fill: var(--life-blue); stroke: #fff; stroke-width: 1; }
-.life-map { background: var(--life-surface); border: 1px solid var(--life-line); border-radius: 16px; box-shadow: var(--life-shadow); overflow: hidden; }
+.life-travel-map { background: var(--life-surface); border: 1px solid var(--life-line); border-radius: 16px; box-shadow: var(--life-shadow); overflow: hidden; }
 .life-map-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px 12px; flex-wrap: wrap; padding: 12px 14px; border-bottom: 1px solid var(--life-line-soft); }
 .life-map-stat { font-size: 13px; color: var(--life-muted); }
 .life-map-bar .life-seg { flex-wrap: wrap; max-width: 100%; }

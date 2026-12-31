@@ -36,7 +36,7 @@ export function WorldMap({ pins, arcs }: { pins: MapPin[]; arcs: MapArc[] }) {
   }, [pins]);
 
   return (
-    <div className="life-map">
+    <div className="life-travel-map">
       <div className="life-map-bar">
         <p className="life-map-stat">
           <b>{trips}</b> trips · <b>{places}</b> places · <b>{Math.round(distance).toLocaleString('en-US')}</b> km
